@@ -53,9 +53,9 @@ namespace Lexoria.Managers
     }
 
     /// <summary>
-    /// Runs the letter board (Bookworm Adventures style): generation, tap or
-    /// type any letters in any order to build a word (tap again or Backspace to
-    /// take a letter back),
+    /// Runs the letter board (Bookworm Adventures style): generation, tap, drag
+    /// across or type any letters in any order to build a word (tap again,
+    /// slide back or Backspace to take a letter back),
     /// live word feedback, dictionary check, Attack, and the remove - gravity -
     /// refill sequence.
     /// </summary>
@@ -188,26 +188,11 @@ namespace Lexoria.Managers
             UpdateHover(input);
             if (IsBusy || !InputEnabled || input == null)
             {
+                _pressActive = false;
                 return;
             }
 
-            if (input.PointerDown && _board.TryGetCell(input.PointerPosition, 0.48f, out Vector2Int cell))
-            {
-                _quTyped = false;
-                BoardTile clicked = _model.Get(cell);
-                if (clicked != null && clicked.IsLocked && !_selection.Contains(cell))
-                {
-                    _board.GetView(cell).PlayShake();
-                    PlaySfx(SfxId.InvalidWord, 1.3f);
-                    return;
-                }
-
-                SelectionChange change = _selection.Toggle(cell, clicked);
-                if (change != SelectionChange.None)
-                {
-                    OnSelectionChanged(change == SelectionChange.Added);
-                }
-            }
+            UpdatePointer(input);
 
             _typed.Clear();
             input.ReadTypedLetters(_typed);
@@ -228,6 +213,111 @@ namespace Lexoria.Managers
                 PlaySfx(SfxId.Deselect, 0.9f);
                 CancelSelection();
             }
+        }
+
+        // Pointer state: a press can be a tap (toggle one letter) or the start of a drag.
+        private bool _pressActive;
+        private bool _pressAdded;
+        private bool _dragMoved;
+        private Vector2Int _pressCell;
+        private Vector2Int _dragCell;
+
+        /// <summary>
+        /// Mouse / touch. Tap a letter to add it (tap again to take it back), or
+        /// press and drag across letters to add them in the order you pass them;
+        /// sliding back onto the previous letter undoes the last one. Releasing a
+        /// drag on a valid word attacks straight away.
+        /// </summary>
+        private void UpdatePointer(InputManager input)
+        {
+            if (input.PointerDown && _board.TryGetCell(input.PointerPosition, 0.48f, out Vector2Int cell))
+            {
+                _quTyped = false;
+                _pressActive = true;
+                _dragMoved = false;
+                _pressAdded = false;
+                _pressCell = cell;
+                _dragCell = cell;
+                if (!_selection.Contains(cell))
+                {
+                    _pressAdded = TryAdd(cell);
+                    if (!_pressAdded)
+                    {
+                        _pressActive = false;
+                    }
+                }
+
+                return;
+            }
+
+            if (!_pressActive)
+            {
+                return;
+            }
+
+            if (input.PointerHeld)
+            {
+                // A smaller hit circle keeps diagonal drags from catching the neighbours.
+                if (_board.TryGetCell(input.PointerPosition, 0.38f, out Vector2Int over) && over != _dragCell)
+                {
+                    _dragCell = over;
+                    _dragMoved = true;
+                    int count = _selection.Count;
+                    if (count >= 2 && _selection.Cells[count - 2] == over)
+                    {
+                        _selection.RemoveLast();
+                        OnSelectionChanged(false);
+                    }
+                    else if (!_selection.Contains(over))
+                    {
+                        TryAdd(over);
+                    }
+                }
+
+                return;
+            }
+
+            // Released.
+            _pressActive = false;
+            if (!_dragMoved)
+            {
+                if (!_pressAdded && _selection.Contains(_pressCell))
+                {
+                    _selection.Toggle(_pressCell, null);
+                    OnSelectionChanged(false);
+                }
+
+                return;
+            }
+
+            if (_selection.LetterCount >= DictionaryManager.MinimumWordLength && IsWordValid(_selection.Word, _selection.LetterCount))
+            {
+                Submit();
+            }
+        }
+
+        private bool TryAdd(Vector2Int cell)
+        {
+            BoardTile tile = _model.Get(cell);
+            if (tile == null)
+            {
+                return false;
+            }
+
+            if (tile.IsLocked)
+            {
+                _board.GetView(cell).PlayShake();
+                PlaySfx(SfxId.InvalidWord, 1.3f);
+                return false;
+            }
+
+            if (_selection.Toggle(cell, tile) != SelectionChange.Added)
+            {
+                return false;
+            }
+
+            OnSelectionChanged(true);
+            return true;
         }
 
         /// <summary>
