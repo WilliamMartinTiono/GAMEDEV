@@ -23,7 +23,7 @@ namespace Lexoria.EditorTools
         /// Raise this whenever generated scenes or prefabs change, so a project
         /// that pulls new scripts rebuilds them automatically.
         /// </summary>
-        public const int LayoutVersion = 3;
+        public const int LayoutVersion = 4;
 
         private const string VersionFile = "Library/LexoriaLayoutVersion.txt";
 
@@ -38,6 +38,8 @@ namespace Lexoria.EditorTools
             {
                 return;
             }
+
+            UsePlayFromLoading();
 
             // Runs after every script reload (so a git pull with the editor open is
             // picked up), but tries each layout version only once per editor session.
@@ -57,6 +59,19 @@ namespace Lexoria.EditorTools
             {
                 Debug.Log($"[Lexoria] Scripts updated (layout v{LayoutVersion}): rebuilding scenes, prefabs and data.");
                 Build(false);
+            }
+        }
+
+        /// <summary>
+        /// Play always starts from the Loading scene (managers, dictionary, save),
+        /// whichever scene is open in the editor.
+        /// </summary>
+        private static void UsePlayFromLoading()
+        {
+            var loading = AssetDatabase.LoadAssetAtPath<SceneAsset>(SceneBuilder.ScenePath(SceneNames.Loading));
+            if (loading != null && EditorSceneManager.playModeStartScene != loading)
+            {
+                EditorSceneManager.playModeStartScene = loading;
             }
         }
 
@@ -128,6 +143,7 @@ namespace Lexoria.EditorTools
                 Progress("Validation", 0.9f);
                 int problems = ProjectValidator.Run();
                 WriteBuiltVersion();
+                UsePlayFromLoading();
                 EditorSceneManager.OpenScene(SceneBuilder.ScenePath(SceneNames.Loading));
 
                 string summary = problems == 0

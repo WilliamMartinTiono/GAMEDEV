@@ -7,9 +7,8 @@ namespace Lexoria.Characters
     /// Brings a single-pose character sprite to life without extra frames.
     /// The sprite quad is cut into a grid and bent every frame: the feet stay
     /// planted while the body breathes, sways and leans into attacks or
-    /// recoils from hits. Movement is stepped at a low frame rate and snapped
-    /// to the art's own pixel size, so it reads like hand-made pixel animation
-    /// instead of a smooth stretch.
+    /// recoils from hits. Offsets snap to the art's own pixel size so the
+    /// motion keeps a pixel-art look; an optional frame rate can step it.
     /// </summary>
     [RequireComponent(typeof(Graphic))]
     [DisallowMultipleComponent]
@@ -40,9 +39,9 @@ namespace Lexoria.Characters
         [SerializeField] private float _rippleAmount = 0.012f;
 
         [Header("Pixel feel")]
-        [Tooltip("Animation frames per second. 0 = smooth.")]
+        [Tooltip("Animation frames per second. 0 = smooth (every frame).")]
         [Range(0f, 60f)]
-        [SerializeField] private float _frameRate = 10f;
+        [SerializeField] private float _frameRate = 0f;
 
         [Tooltip("Snap every offset to whole art pixels.")]
         [SerializeField] private bool _pixelSnap = true;

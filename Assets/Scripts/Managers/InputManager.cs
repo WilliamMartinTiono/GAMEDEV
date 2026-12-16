@@ -33,13 +33,37 @@ namespace Lexoria.Managers
         /// <summary>Delete: clear the whole word.</summary>
         public bool ClearPressed => GameplayEnabled && ReadClearPressed();
 
-        /// <summary>Adds the letters (a-z, lower case) pressed this frame to <paramref name="letters"/>.</summary>
+        // Typed characters, in order. Filled from text events, so fast typing
+        // (several keys inside one frame) never loses a letter.
+        private readonly List<char> _typedBuffer = new List<char>();
+
+        /// <summary>
+        /// Moves the letters (a-z, lower case) typed since the last call into
+        /// <paramref name="letters"/>, in typing order.
+        /// </summary>
         public void ReadTypedLetters(List<char> letters)
         {
+            CollectLetters(_typedBuffer);
             if (GameplayEnabled && letters != null)
             {
-                CollectLetters(letters);
+                foreach (char c in _typedBuffer)
+                {
+                    char lower = char.ToLowerInvariant(c);
+                    if (lower >= 'a' && lower <= 'z')
+                    {
+                        letters.Add(lower);
+                    }
+                }
             }
+
+            _typedBuffer.Clear();
+        }
+
+        private void LateUpdate()
+        {
+            // Letters nobody read this frame (menus, busy board) are dropped, not saved for later.
+            CollectLetters(_typedBuffer);
+            _typedBuffer.Clear();
         }
 
 #if ENABLE_INPUT_SYSTEM && LEXORIA_INPUT_SYSTEM
@@ -116,20 +140,43 @@ namespace Lexoria.Managers
             return keyboard != null && keyboard.deleteKey.wasPressedThisFrame;
         }
 
-        private static void CollectLetters(List<char> letters)
+        private Keyboard _hookedKeyboard;
+
+        private void CollectLetters(List<char> letters)
         {
+            // Text events arrive straight into the buffer; just follow keyboard changes.
             Keyboard keyboard = Keyboard.current;
-            if (keyboard == null || !keyboard.anyKey.wasPressedThisFrame)
+            if (keyboard == _hookedKeyboard)
             {
                 return;
             }
 
-            for (int i = 0; i < 26; i++)
+            if (_hookedKeyboard != null)
             {
-                if (keyboard[Key.A + i].wasPressedThisFrame)
-                {
-                    letters.Add((char)('a' + i));
-                }
+                _hookedKeyboard.onTextInput -= OnTextInput;
+            }
+
+            _hookedKeyboard = keyboard;
+            if (_hookedKeyboard != null)
+            {
+                _hookedKeyboard.onTextInput += OnTextInput;
+            }
+        }
+
+        private void OnTextInput(char character)
+        {
+            if (_typedBuffer.Count < 64)
+            {
+                _typedBuffer.Add(character);
+            }
+        }
+
+        protected override void OnShutdown()
+        {
+            if (_hookedKeyboard != null)
+            {
+                _hookedKeyboard.onTextInput -= OnTextInput;
+                _hookedKeyboard = null;
             }
         }
 #else
@@ -174,19 +221,21 @@ namespace Lexoria.Managers
             return Input.GetKeyDown(KeyCode.Delete);
         }
 
-        private static void CollectLetters(List<char> letters)
+        private int _collectedFrame = -1;
+
+        private void CollectLetters(List<char> letters)
         {
-            if (!Input.anyKeyDown)
+            // Input.inputString holds every character typed during this frame, in order.
+            if (_collectedFrame == Time.frameCount)
             {
                 return;
             }
 
-            for (int i = 0; i < 26; i++)
+            _collectedFrame = Time.frameCount;
+            string typed = Input.inputString;
+            if (!string.IsNullOrEmpty(typed))
             {
-                if (Input.GetKeyDown(KeyCode.A + i))
-                {
-                    letters.Add((char)('a' + i));
-                }
+                letters.AddRange(typed);
             }
         }
 #endif

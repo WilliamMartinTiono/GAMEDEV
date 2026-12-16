@@ -72,24 +72,30 @@ namespace Lexoria.UI
                 _timerRoot.SetActive(true);
             }
 
-            float ratio = total > 0f ? Mathf.Clamp01(remaining / total) : 0f;
+            // Touch the UI only when something visible changes, so the canvas is not rebuilt every frame.
+            float ratio = total > 0f ? Mathf.Round(Mathf.Clamp01(remaining / total) * 200f) / 200f : 0f;
+            int seconds = Mathf.CeilToInt(Mathf.Max(0f, remaining));
             Color color = remaining <= 5f ? TimerDanger : remaining <= 10f ? TimerWarn : TimerCalm;
-            if (_timerFill != null)
+            if (_timerFill != null && !Mathf.Approximately(_timerFill.fillAmount, ratio))
             {
                 _timerFill.fillAmount = ratio;
                 _timerFill.color = color;
             }
 
-            if (_timerLabel != null)
+            if (_timerLabel != null && seconds != _shownSeconds)
             {
-                _timerLabel.text = Mathf.CeilToInt(Mathf.Max(0f, remaining)).ToString();
+                _shownSeconds = seconds;
+                _timerLabel.text = seconds.ToString();
                 _timerLabel.color = color;
             }
         }
 
+        private int _shownSeconds = -1;
+
         public void HideTimer()
         {
-            if (_timerRoot != null)
+            _shownSeconds = -1;
+            if (_timerRoot != null && _timerRoot.activeSelf)
             {
                 _timerRoot.SetActive(false);
             }
