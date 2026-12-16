@@ -241,9 +241,11 @@ namespace Lexoria.Managers
             _wordDisplay.ShowHint();
             if (session.BattleIndex == 0)
             {
-                if (chapter.Number == 1)
+                if (chapter.Number == 1 && SaveManager.Exists && !SaveManager.Instance.Data.PrologueSeen)
                 {
                     yield return PlayStory("prologue");
+                    SaveManager.Instance.Data.PrologueSeen = true;
+                    SaveManager.Instance.Save();
                 }
 
                 yield return PlayStory(StoryScript.ChapterKey(chapter.Number, "intro"));
@@ -502,12 +504,16 @@ namespace Lexoria.Managers
             _wordDisplay.Show(word, WordDisplay.WordState.Valid, Loc.Format("battle.word.damage", total), CategoryText(category));
         }
 
+        /// <summary>Plays a story scene once per run; retrying a battle does not repeat it.</summary>
         private IEnumerator PlayStory(string key)
         {
-            if (_story != null)
+            BattleSession session = GameManager.Instance.Session;
+            if (_story == null || (session != null && !session.StoryShown.Add(key)))
             {
-                yield return _story.Play(key, PortraitFor);
+                yield break;
             }
+
+            yield return _story.Play(key, PortraitFor);
         }
 
         /// <summary>Story portraits: the hero, any Guardian, or an enemy of this chapter.</summary>

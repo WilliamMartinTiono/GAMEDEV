@@ -20,6 +20,9 @@ namespace Lexoria.Save
         /// <summary>Best single-word damage per chapter.</summary>
         public int[] ChapterBestDamage = new int[ChapterCount];
 
+        /// <summary>The prologue plays once per save; replays of chapter 1 skip it.</summary>
+        public bool PrologueSeen;
+
         public SettingsData Settings = new SettingsData();
 
         public void Sanitize()

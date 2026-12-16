@@ -25,7 +25,7 @@ Once the sheets exist, Unity turns them into Animation Clips and Animator Contro
 | `Walk.png` (monsters may use `Move.png`) | entering the battle | 8 | 12 fps | yes |
 | `Attack.png` | word attack / enemy attack | 8 | 14 fps | no |
 | `Skill.png` | companion skill / buff | 8 | 12 fps | no |
-| `Hit.png` | taking damage | 4 | 12 fps | no |
+| `Hit.png` (or `Hurt.png`) | taking damage | 4 | 12 fps | no |
 | `Death.png` | defeat (holds the last frame) | 8 | 10 fps | no |
 | `Victory.png` | after winning | 6 | 10 fps | yes |
 | `Charge.png` (bosses) | wind-up before a heavy attack | 6 | 10 fps | no |

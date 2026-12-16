@@ -41,6 +41,9 @@ namespace Lexoria.Battle
         public bool ChapterCompleted;
         public bool UnlockedNewChapter;
 
+        /// <summary>Story scenes already shown in this run (retries do not replay them).</summary>
+        public readonly System.Collections.Generic.HashSet<string> StoryShown = new System.Collections.Generic.HashSet<string>();
+
         public BattleSession(int chapterIndex, int heroMaxHp)
         {
             ChapterIndex = chapterIndex;

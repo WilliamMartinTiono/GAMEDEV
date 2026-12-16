@@ -18,7 +18,7 @@ namespace Lexoria.EditorTools
     ///   Assets/Art/Animations/&lt;art name&gt;/&lt;State&gt;.png
     /// where &lt;art name&gt; is the file name of the character's current static art
     /// ("Karakter Utama", "Fang", "Corrupted Wolf", "LORD OBLIVION", ...).
-    /// States: Idle, Walk (or Move), Attack, Skill, Hit, Death, Victory,
+    /// States: Idle, Walk (or Move), Attack, Skill, Hit (or Hurt), Death, Victory,
     /// Charge, Special, PhaseTransition. Only Idle is required; missing states
     /// fall back to the procedural motion.
     /// </summary>
@@ -44,7 +44,7 @@ namespace Lexoria.EditorTools
             new StateSpec { Name = "Walk", FileNames = new[] { "Walk", "Move" }, Fps = 12f, Loop = true },
             new StateSpec { Name = "Attack", FileNames = new[] { "Attack" }, Fps = 14f, Trigger = "Attack", ReturnsToIdle = true },
             new StateSpec { Name = "Skill", FileNames = new[] { "Skill" }, Fps = 12f, Trigger = "Skill", ReturnsToIdle = true },
-            new StateSpec { Name = "Hit", FileNames = new[] { "Hit" }, Fps = 12f, Trigger = "Hit", ReturnsToIdle = true },
+            new StateSpec { Name = "Hit", FileNames = new[] { "Hit", "Hurt" }, Fps = 12f, Trigger = "Hit", ReturnsToIdle = true },
             new StateSpec { Name = "Charge", FileNames = new[] { "Charge" }, Fps = 10f, Trigger = "Charge", ReturnsToIdle = true },
             new StateSpec { Name = "Special", FileNames = new[] { "Special", "SpecialAttack" }, Fps = 14f, Trigger = "Special", ReturnsToIdle = true },
             new StateSpec { Name = "PhaseTransition", FileNames = new[] { "PhaseTransition", "Phase" }, Fps = 10f, Trigger = "Phase", ReturnsToIdle = true },
