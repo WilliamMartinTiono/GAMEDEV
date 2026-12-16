@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using Lexoria.Puzzle;
+using UnityEngine;
+
+namespace Lexoria.Battle
+{
+    public enum EnemyActionType
+    {
+        Attack = 0,
+        HeavyAttack = 1,
+        Poison = 2,
+        Curse = 3,
+        Heal = 4,
+        Guard = 5,
+        Drain = 6
+    }
+
+    /// <summary>One entry of an enemy's move pool.</summary>
+    [Serializable]
+    public sealed class EnemyActionData
+    {
+        [SerializeField] private EnemyActionType _type;
+
+        [Min(1)]
+        [SerializeField] private int _weight = 10;
+
+        [Tooltip("Attack/Heavy/Drain: multiplier on Attack. Poison: damage per turn. Curse: tiles. Heal: share of max HP. Guard: armour.")]
+        [SerializeField] private float _power = 1f;
+
+        [Tooltip("Turns for Poison and Guard.")]
+        [Min(0)]
+        [SerializeField] private int _duration;
+
+        public EnemyActionData()
+        {
+        }
+
+        public EnemyActionData(EnemyActionType type, int weight, float power, int duration)
+        {
+            _type = type;
+            _weight = weight;
+            _power = power;
+            _duration = duration;
+        }
+
+        public EnemyActionType Type => _type;
+        public int Weight => _weight;
+        public float Power => _power;
+        public int Duration => _duration;
+    }
+
+    [CreateAssetMenu(fileName = "Enemy_", menuName = "Lexoria/Enemy Data", order = 4)]
+    public sealed class EnemyData : ScriptableObject
+    {
+        [SerializeField] private string _displayName = "Enemy";
+        [SerializeField] private Sprite _sprite;
+        [SerializeField] private bool _isBoss;
+
+        [Min(1)]
+        [SerializeField] private int _maxHp = 80;
+
+        [Min(0)]
+        [SerializeField] private int _attack = 8;
+
+        [Tooltip("Flat damage removed from every word.")]
+        [Min(0)]
+        [SerializeField] private int _armour;
+
+        [Tooltip("Words of this category deal x1.5 damage. Bosses only.")]
+        [SerializeField] private WordCategory _weakCategory;
+
+        [Tooltip("Lord Oblivion's seals: HP is split into this many segments.")]
+        [Min(0)]
+        [SerializeField] private int _seals;
+
+        [Tooltip("Boss: every Nth turn is a telegraphed Heavy Strike (0 = never forced).")]
+        [Min(0)]
+        [SerializeField] private int _heavyEvery;
+
+        [SerializeField] private List<EnemyActionData> _actions = new List<EnemyActionData>();
+
+        [Tooltip("Visual scale of the sprite in battle.")]
+        [SerializeField] private float _scale = 1f;
+
+        public string DisplayName => _displayName;
+        public Sprite Sprite => _sprite;
+        public bool IsBoss => _isBoss;
+        public int MaxHp => _maxHp;
+        public int Attack => _attack;
+        public int Armour => _armour;
+        public WordCategory WeakCategory => _weakCategory;
+        public int Seals => _seals;
+        public int HeavyEvery => _heavyEvery;
+        public IReadOnlyList<EnemyActionData> Actions => _actions;
+        public float Scale => _scale;
+
+#if UNITY_EDITOR
+        public void EditorSetup(string displayName, Sprite sprite, bool isBoss, int maxHp, int attack, int armour, WordCategory weak, int seals, int heavyEvery, List<EnemyActionData> actions, float scale)
+        {
+            _displayName = displayName;
+            _sprite = sprite;
+            _isBoss = isBoss;
+            _maxHp = maxHp;
+            _attack = attack;
+            _armour = armour;
+            _weakCategory = weak;
+            _seals = seals;
+            _heavyEvery = heavyEvery;
+            _actions = actions;
+            _scale = scale;
+        }
+#endif
+    }
+}

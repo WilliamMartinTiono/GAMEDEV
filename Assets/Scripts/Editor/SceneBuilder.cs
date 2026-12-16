@@ -1,0 +1,528 @@
+using Lexoria.Characters;
+using Lexoria.Managers;
+using Lexoria.Puzzle;
+using Lexoria.UI;
+using Lexoria.Utilities;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace Lexoria.EditorTools
+{
+    /// <summary>
+    /// Builds the seven scenes. Each scene has a camera and one canvas; the
+    /// persistent Managers (with the EventSystem) are spawned at runtime.
+    /// </summary>
+    internal static class SceneBuilder
+    {
+        public static string ScenePath(string sceneName)
+        {
+            return $"{ProjectPaths.Scenes}/{sceneName}.unity";
+        }
+
+        public static void BuildAll()
+        {
+            ProjectPaths.EnsureFolder(ProjectPaths.Scenes);
+            BuildLoading();
+            BuildMainMenu();
+            BuildChapterSelect();
+            BuildSettings();
+            BuildBattle();
+            BuildVictory();
+            BuildGameOver();
+        }
+
+        // ---------------- Common ----------------
+
+        private static RectTransform NewScene(string sceneName, Color background)
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var cameraGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
+            cameraGo.tag = "MainCamera";
+            cameraGo.transform.position = new Vector3(0f, 0f, -10f);
+            var camera = cameraGo.GetComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 5.4f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = background;
+            camera.nearClipPlane = 0.3f;
+            camera.farClipPlane = 100f;
+
+            var canvasGo = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasGo.layer = 5;
+            var canvas = canvasGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = camera;
+            canvas.planeDistance = 10f;
+            canvas.sortingLayerName = ProjectLayers.SortUI;
+            PrefabBuilder.ConfigureScaler(canvasGo.GetComponent<CanvasScaler>());
+            return (RectTransform)canvasGo.transform;
+        }
+
+        private static void SaveScene(string sceneName)
+        {
+            Scene scene = EditorSceneManager.GetActiveScene();
+            EditorSceneManager.SaveScene(scene, ScenePath(sceneName));
+        }
+
+        private static T Spawn<T>(string prefabPath, Transform parent, string name = null) where T : Component
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            if (!string.IsNullOrEmpty(name))
+            {
+                instance.name = name;
+            }
+
+            return instance.GetComponent<T>();
+        }
+
+        private static Sprite Background(int chapterIndex)
+        {
+            return AssetDatabase.LoadAssetAtPath<Sprite>(ProjectPaths.Background(chapterIndex));
+        }
+
+        private static Sprite CharacterArt(string name)
+        {
+            return AssetDatabase.LoadAssetAtPath<Sprite>($"{ProjectPaths.ArtCharacters}/{name}.png");
+        }
+
+        private static Image Dim(Transform parent, float alpha)
+        {
+            Image dim = EditorUI.Image("Dim", parent, null, new Color(0.03f, 0.02f, 0.06f, alpha));
+            dim.rectTransform.Stretch();
+            return dim;
+        }
+
+        private static Text Title(Transform parent, string text, Vector2 position, int size)
+        {
+            Text title = EditorUI.Label("Title", parent, text, size, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.rectTransform.Center(position, new Vector2(1400f, size * 1.4f));
+            var shadow = title.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.3f, 0.1f, 0f, 0.8f);
+            shadow.effectDistance = new Vector2(4f, -5f);
+            return title;
+        }
+
+        private static Image FramedPanel(string name, Transform parent, Vector2 position, Vector2 size)
+        {
+            Image holder = EditorUI.Panel(name, parent, Palette.Ink, true);
+            holder.rectTransform.Center(position, size);
+            Image border = EditorUI.Panel("Border", holder.transform, new Color(Palette.Gold.r, Palette.Gold.g, Palette.Gold.b, 0.9f));
+            border.rectTransform.Stretch(-5f);
+            Image inner = EditorUI.Panel("Inner", holder.transform, Palette.Ink);
+            inner.rectTransform.Stretch();
+            return holder;
+        }
+
+        // ---------------- Loading ----------------
+
+        private static void BuildLoading()
+        {
+            RectTransform canvas = NewScene(SceneNames.Loading, Color.black);
+            EditorUI.Background(canvas, Background(4), 1.02f);
+            Dim(canvas, 0.55f);
+            Title(canvas, "LEXORIA", new Vector2(0f, 170f), 150);
+            Text subtitle = EditorUI.LocLabel("Subtitle", canvas, "menu.subtitle", 48, Palette.Parchment);
+            subtitle.rectTransform.Center(new Vector2(0f, 50f), new Vector2(1200f, 70f));
+
+            Image spinner = EditorUI.Image("Spinner", canvas, UiAssets.Glow, new Color(Palette.Gold.r, Palette.Gold.g, Palette.Gold.b, 0.8f));
+            spinner.rectTransform.Center(new Vector2(0f, -110f), new Vector2(90f, 90f));
+            Image spinnerDot = EditorUI.Image("Dot", spinner.transform, UiAssets.Knob, Palette.Parchment);
+            spinnerDot.rectTransform.Center(new Vector2(0f, 34f), new Vector2(20f, 20f));
+
+            Text loadingTitle = EditorUI.LocLabel("LoadingTitle", canvas, "loading.title", 30, Palette.Parchment);
+            loadingTitle.rectTransform.Center(new Vector2(0f, -210f), new Vector2(1200f, 44f));
+            Image barBack = EditorUI.Panel("ProgressBack", canvas, new Color(0.05f, 0.04f, 0.08f, 0.9f));
+            barBack.rectTransform.Center(new Vector2(0f, -265f), new Vector2(900f, 30f));
+            Image barFill = EditorUI.Filled("ProgressFill", barBack.transform, Palette.Gold, Image.FillMethod.Horizontal);
+            barFill.rectTransform.Stretch(4f);
+            barFill.fillAmount = 0f;
+            Text percent = EditorUI.Label("Percent", canvas, "0%", 26, Palette.Gold);
+            percent.rectTransform.Center(new Vector2(0f, -310f), new Vector2(300f, 40f));
+            Text tip = EditorUI.Label("Tip", canvas, string.Empty, 28, Palette.TealLight);
+            tip.rectTransform.Center(new Vector2(0f, -420f), new Vector2(1400f, 80f));
+
+            var screen = new GameObject("LoadingScreen").AddComponent<LoadingScreen>();
+            EditorUI.Wire(screen, "_progressFill", barFill);
+            EditorUI.Wire(screen, "_percentLabel", percent);
+            EditorUI.Wire(screen, "_tipLabel", tip);
+            EditorUI.Wire(screen, "_spinner", spinner.rectTransform);
+            SaveScene(SceneNames.Loading);
+        }
+
+        // ---------------- Main Menu ----------------
+
+        private static void BuildMainMenu()
+        {
+            RectTransform canvas = NewScene(SceneNames.MainMenu, Color.black);
+            EditorUI.Background(canvas, Background(0), 1.02f);
+            Image dim = Dim(canvas, 0.35f);
+            dim.color = new Color(0.03f, 0.02f, 0.06f, 0.35f);
+
+            RectTransform heroHolder = EditorUI.Rect("Hero", canvas).Place(new Vector2(0f, 0.5f), new Vector2(470f, -60f), new Vector2(640f, 640f));
+            RectTransform heroBody = EditorUI.Rect("Body", heroHolder).Stretch();
+            Image shadow = EditorUI.Image("Shadow", heroHolder, UiAssets.Glow, new Color(0f, 0f, 0f, 0.55f));
+            shadow.rectTransform.Center(new Vector2(0f, -300f), new Vector2(460f, 80f));
+            shadow.transform.SetAsFirstSibling();
+            EditorUI.Picture("Sprite", heroBody, CharacterArt("Karakter Utama")).rectTransform.Stretch();
+
+            RectTransform companionHolder = EditorUI.Rect("Fang", canvas).Place(new Vector2(0f, 0.5f), new Vector2(200f, -230f), new Vector2(300f, 300f));
+            EditorUI.Picture("Sprite", companionHolder, CharacterArt("Fang")).rectTransform.Stretch();
+            companionHolder.SetSiblingIndex(heroHolder.GetSiblingIndex());
+
+            RectTransform titleBlock = EditorUI.Rect("TitleBlock", canvas).Place(new Vector2(0.5f, 0.5f), new Vector2(330f, 250f), new Vector2(1000f, 300f));
+            Title(titleBlock, "LEXORIA", new Vector2(0f, 40f), 160);
+            Text subtitle = EditorUI.LocLabel("Subtitle", titleBlock, "menu.subtitle", 52, Palette.Parchment, TextAnchor.MiddleCenter, FontStyle.Bold);
+            subtitle.rectTransform.Center(new Vector2(0f, -85f), new Vector2(900f, 70f));
+
+            Button play = EditorUI.Button("Play", canvas, "menu.play", new Vector2(330f, -90f), new Vector2(480f, 100f), true);
+            Button settings = EditorUI.Button("Settings", canvas, "menu.settings", new Vector2(330f, -215f), new Vector2(480f, 90f), false);
+            Button quit = EditorUI.Button("Quit", canvas, "menu.quit", new Vector2(330f, -330f), new Vector2(480f, 90f), false);
+
+            Text version = EditorUI.Label("Version", canvas, "v1.0", 22, new Color(1f, 1f, 1f, 0.6f), TextAnchor.LowerRight);
+            version.rectTransform.Place(new Vector2(1f, 0f), new Vector2(-170f, 30f), new Vector2(300f, 40f));
+
+            var screen = new GameObject("MainMenuScreen").AddComponent<MainMenuScreen>();
+            EditorUI.Wire(screen, "_playButton", play);
+            EditorUI.Wire(screen, "_settingsButton", settings);
+            EditorUI.Wire(screen, "_quitButton", quit);
+            EditorUI.Wire(screen, "_heroBody", heroBody);
+            EditorUI.Wire(screen, "_titleBlock", titleBlock);
+            EditorUI.Wire(screen, "_versionLabel", version);
+            SaveScene(SceneNames.MainMenu);
+        }
+
+        // ---------------- Chapter Select ----------------
+
+        private static void BuildChapterSelect()
+        {
+            RectTransform canvas = NewScene(SceneNames.ChapterSelect, Color.black);
+            EditorUI.Background(canvas, Background(1), 1.02f);
+            Dim(canvas, 0.6f);
+            Text title = EditorUI.LocLabel("Title", canvas, "chapters.title", 72, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.rectTransform.Center(new Vector2(0f, 430f), new Vector2(1400f, 100f));
+
+            var cards = new Object[5];
+            for (int i = 0; i < 5; i++)
+            {
+                cards[i] = BuildChapterCard(canvas, i, new Vector2(-704f + 352f * i, -20f));
+            }
+
+            Button back = EditorUI.Button("Back", canvas, "common.back", Vector2.zero, new Vector2(280f, 84f), false);
+            ((RectTransform)back.transform).Place(new Vector2(0f, 0f), new Vector2(190f, 70f), new Vector2(280f, 84f));
+
+            var screen = new GameObject("ChapterSelectScreen").AddComponent<ChapterSelectScreen>();
+            EditorUI.WireArray(screen, "_cards", cards);
+            EditorUI.Wire(screen, "_backButton", back);
+            SaveScene(SceneNames.ChapterSelect);
+        }
+
+        private static ChapterCard BuildChapterCard(Transform parent, int index, Vector2 position)
+        {
+            Image frame = EditorUI.Panel("Chapter" + (index + 1), parent, Palette.Gold, true);
+            frame.rectTransform.Center(position, new Vector2(332f, 600f));
+            var button = frame.gameObject.AddComponent<Button>();
+            button.targetGraphic = frame;
+            frame.gameObject.AddComponent<UIButtonSound>();
+            Image inner = EditorUI.Panel("Inner", frame.transform, Palette.Ink);
+            inner.rectTransform.Stretch(5f);
+
+            RectTransform thumbHolder = EditorUI.Rect("ThumbnailMask", frame.transform).Place(new Vector2(0.5f, 1f), new Vector2(0f, -165f), new Vector2(312f, 310f));
+            thumbHolder.gameObject.AddComponent<RectMask2D>();
+            Image thumb = EditorUI.Image("Thumbnail", thumbHolder, Background(index), Color.white);
+            thumb.rectTransform.Stretch();
+            thumb.preserveAspect = false;
+
+            Image boss = EditorUI.Picture("Boss", frame.transform, null);
+            boss.rectTransform.Center(new Vector2(0f, 30f), new Vector2(230f, 230f));
+
+            Text number = EditorUI.Label("Number", frame.transform, "Chapter " + (index + 1), 32, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            number.rectTransform.Center(new Vector2(0f, -125f), new Vector2(310f, 44f));
+            Text chapterTitle = EditorUI.Label("ChapterTitle", frame.transform, Loc.Get("chapter." + (index + 1)), 28, Palette.Parchment);
+            chapterTitle.rectTransform.Center(new Vector2(0f, -190f), new Vector2(300f, 80f));
+            Text status = EditorUI.Label("Status", frame.transform, string.Empty, 24, Palette.TealLight, TextAnchor.MiddleCenter, FontStyle.Bold);
+            status.rectTransform.Center(new Vector2(0f, -258f), new Vector2(300f, 36f));
+
+            Image lockOverlay = EditorUI.Panel("Lock", frame.transform, new Color(0f, 0f, 0f, 0.6f));
+            lockOverlay.rectTransform.Stretch(5f);
+            Text lockLabel = EditorUI.LocLabel("LockLabel", lockOverlay.transform, "chapters.locked", 40, Palette.Parchment, TextAnchor.MiddleCenter, FontStyle.Bold);
+            lockLabel.rectTransform.Center(new Vector2(0f, 120f), new Vector2(300f, 60f));
+            lockOverlay.gameObject.SetActive(index > 0);
+
+            var card = frame.gameObject.AddComponent<ChapterCard>();
+            EditorUI.Wire(card, "_button", button);
+            EditorUI.Wire(card, "_thumbnail", thumb);
+            EditorUI.Wire(card, "_bossImage", boss);
+            EditorUI.Wire(card, "_numberLabel", number);
+            EditorUI.Wire(card, "_titleLabel", chapterTitle);
+            EditorUI.Wire(card, "_statusLabel", status);
+            EditorUI.Wire(card, "_lockOverlay", lockOverlay.gameObject);
+            return card;
+        }
+
+        // ---------------- Settings ----------------
+
+        private static void BuildSettings()
+        {
+            RectTransform canvas = NewScene(SceneNames.Settings, Color.black);
+            EditorUI.Background(canvas, Background(2), 1.02f);
+            Dim(canvas, 0.6f);
+            Image panel = FramedPanel("Panel", canvas, new Vector2(0f, -20f), new Vector2(1000f, 760f));
+            Text title = EditorUI.LocLabel("Title", panel.transform, "settings.title", 68, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.rectTransform.Center(new Vector2(0f, 300f), new Vector2(900f, 90f));
+
+            Text musicLabel = EditorUI.LocLabel("MusicLabel", panel.transform, "settings.music", 36, Palette.Parchment, TextAnchor.MiddleLeft);
+            musicLabel.rectTransform.Center(new Vector2(-250f, 170f), new Vector2(380f, 60f));
+            Slider music = EditorUI.Slider("MusicSlider", panel.transform, new Vector2(120f, 170f), new Vector2(420f, 40f));
+            Text musicValue = EditorUI.Label("MusicValue", panel.transform, "70%", 32, Palette.Gold, TextAnchor.MiddleLeft);
+            musicValue.rectTransform.Center(new Vector2(400f, 170f), new Vector2(120f, 50f));
+
+            Text sfxLabel = EditorUI.LocLabel("SfxLabel", panel.transform, "settings.sfx", 36, Palette.Parchment, TextAnchor.MiddleLeft);
+            sfxLabel.rectTransform.Center(new Vector2(-250f, 70f), new Vector2(380f, 60f));
+            Slider sfx = EditorUI.Slider("SfxSlider", panel.transform, new Vector2(120f, 70f), new Vector2(420f, 40f));
+            Text sfxValue = EditorUI.Label("SfxValue", panel.transform, "80%", 32, Palette.Gold, TextAnchor.MiddleLeft);
+            sfxValue.rectTransform.Center(new Vector2(400f, 70f), new Vector2(120f, 50f));
+
+            Text languageLabel = EditorUI.LocLabel("LanguageLabel", panel.transform, "settings.language", 36, Palette.Parchment, TextAnchor.MiddleLeft);
+            languageLabel.rectTransform.Center(new Vector2(-250f, -40f), new Vector2(380f, 60f));
+            Button language = EditorUI.Button("LanguageButton", panel.transform, null, new Vector2(170f, -40f), new Vector2(480f, 80f), false, out Text languageValue);
+
+            Button reset = EditorUI.Button("ResetProgress", panel.transform, "settings.reset", new Vector2(0f, -160f), new Vector2(480f, 80f), false);
+            reset.GetComponent<Image>().color = Palette.SealRed;
+            Button back = EditorUI.Button("Back", panel.transform, "common.back", new Vector2(0f, -280f), new Vector2(480f, 90f), true);
+
+            var screen = new GameObject("SettingsScreen").AddComponent<SettingsScreen>();
+            EditorUI.Wire(screen, "_musicSlider", music);
+            EditorUI.Wire(screen, "_sfxSlider", sfx);
+            EditorUI.Wire(screen, "_musicValue", musicValue);
+            EditorUI.Wire(screen, "_sfxValue", sfxValue);
+            EditorUI.Wire(screen, "_languageButton", language);
+            EditorUI.Wire(screen, "_languageValue", languageValue);
+            EditorUI.Wire(screen, "_resetButton", reset);
+            EditorUI.Wire(screen, "_backButton", back);
+            SaveScene(SceneNames.Settings);
+        }
+
+        // ---------------- Battle ----------------
+
+        private static void BuildBattle()
+        {
+            RectTransform canvas = NewScene(SceneNames.Battle, Color.black);
+
+            RectTransform world = EditorUI.Rect("World", canvas).Stretch();
+            Image background = EditorUI.Background(world, Background(0), 1.06f);
+            Image vignette = EditorUI.Image("Vignette", world, null, new Color(0.02f, 0.01f, 0.05f, 0.3f));
+            vignette.rectTransform.Stretch();
+
+            RectTransform stage = EditorUI.Rect("Stage", world).Stretch();
+            RectTransform heroAnchor = EditorUI.Rect("HeroAnchor", stage).Place(new Vector2(0f, 0.5f), new Vector2(330f, 10f), Vector2.zero);
+            CharacterView guardian = Spawn<CharacterView>(PrefabPaths.Companion, heroAnchor, "Guardian");
+            ((RectTransform)guardian.transform).anchoredPosition = new Vector2(-150f, -70f);
+            CharacterView hero = Spawn<CharacterView>(PrefabPaths.Hero, heroAnchor, "Hero");
+            ((RectTransform)hero.transform).anchoredPosition = new Vector2(40f, 0f);
+
+            RectTransform enemyAnchor = EditorUI.Rect("EnemyAnchor", stage).Place(new Vector2(1f, 0.5f), new Vector2(-330f, 20f), Vector2.zero);
+            CharacterView enemy = Spawn<CharacterView>(PrefabPaths.Enemy, enemyAnchor, "Enemy");
+            CharacterView boss = Spawn<CharacterView>(PrefabPaths.Boss, enemyAnchor, "Boss");
+            ((RectTransform)boss.transform).anchoredPosition = new Vector2(0f, 20f);
+            boss.gameObject.SetActive(false);
+
+            PuzzleBoard board = Spawn<PuzzleBoard>(PrefabPaths.PuzzleBoard, world, "PuzzleBoard");
+            ((RectTransform)board.transform).anchoredPosition = new Vector2(0f, -55f);
+
+            // HUD
+            RectTransform hudRoot = EditorUI.Rect("HUD", canvas).Stretch();
+            var hud = hudRoot.gameObject.AddComponent<BattleHUD>();
+
+            WordDisplay word = Spawn<WordDisplay>(PrefabPaths.WordDisplay, hudRoot, "WordDisplay");
+            ((RectTransform)word.transform).Place(new Vector2(0.5f, 1f), new Vector2(0f, -95f), new Vector2(780f, 120f));
+
+            HPBar heroHp = Spawn<HPBar>(PrefabPaths.HPBar, hudRoot, "HeroHP");
+            ((RectTransform)heroHp.transform).Place(new Vector2(0f, 1f), new Vector2(330f, -150f), new Vector2(440f, 89f));
+            HPBar enemyHp = Spawn<HPBar>(PrefabPaths.HPBar, hudRoot, "EnemyHP");
+            ((RectTransform)enemyHp.transform).Place(new Vector2(1f, 1f), new Vector2(-330f, -150f), new Vector2(440f, 89f));
+            EditorUI.SetEnum(enemyHp, "_mode", (int)HPBar.DisplayMode.Fill);
+
+            Text stageLabel = EditorUI.Label("StageLabel", hudRoot, "Chapter 1 - Battle 1/4", 26, Palette.Parchment, TextAnchor.MiddleLeft);
+            stageLabel.rectTransform.Place(new Vector2(0f, 1f), new Vector2(330f, -32f), new Vector2(600f, 40f));
+            Text bossTag = EditorUI.Label("BossTag", hudRoot, "BOSS", 30, Palette.SealRed, TextAnchor.MiddleCenter, FontStyle.Bold);
+            bossTag.rectTransform.Place(new Vector2(1f, 1f), new Vector2(-330f, -32f), new Vector2(200f, 40f));
+            bossTag.gameObject.SetActive(false);
+            Text turnLabel = EditorUI.Label("TurnLabel", hudRoot, "Turn 1", 28, Palette.Parchment, TextAnchor.MiddleRight, FontStyle.Bold);
+            turnLabel.rectTransform.Place(new Vector2(1f, 1f), new Vector2(-230f, -55f), new Vector2(200f, 40f));
+
+            Button pause = EditorUI.Button("PauseButton", hudRoot, null, Vector2.zero, new Vector2(84f, 84f), false, out Text pauseLabel);
+            ((RectTransform)pause.transform).Place(new Vector2(1f, 1f), new Vector2(-62f, -58f), new Vector2(84f, 84f));
+            pauseLabel.text = "II";
+            pauseLabel.fontSize = 38;
+
+            Image intentPanel = EditorUI.Panel("IntentPanel", hudRoot, Palette.Ink);
+            intentPanel.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-330f, -265f), new Vector2(380f, 58f));
+            Text intent = EditorUI.Label("Intent", intentPanel.transform, string.Empty, 28, Palette.Parchment, TextAnchor.MiddleCenter, FontStyle.Bold);
+            intent.rectTransform.Stretch(4f);
+            Text enemyStatus = EditorUI.Label("EnemyStatus", hudRoot, string.Empty, 22, Palette.TealLight);
+            enemyStatus.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-330f, -318f), new Vector2(420f, 34f));
+            Text combo = EditorUI.Label("Combo", hudRoot, string.Empty, 44, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            combo.rectTransform.Place(new Vector2(1f, 0f), new Vector2(-330f, 110f), new Vector2(420f, 60f));
+
+            Text heroStatus = EditorUI.Label("HeroStatus", hudRoot, string.Empty, 22, Palette.TealLight);
+            heroStatus.rectTransform.Place(new Vector2(0f, 1f), new Vector2(330f, -228f), new Vector2(440f, 34f));
+            Text guardianLabel = EditorUI.Label("GuardianLabel", hudRoot, string.Empty, 24, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            guardianLabel.rectTransform.Place(new Vector2(0f, 0f), new Vector2(280f, 185f), new Vector2(480f, 36f));
+            Text message = EditorUI.Label("Message", hudRoot, string.Empty, 26, Palette.Parchment);
+            message.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 38f), new Vector2(900f, 40f));
+
+            RectTransform skillBar = EditorUI.Rect("SkillBar", hudRoot).Place(new Vector2(0f, 0f), new Vector2(280f, 95f), new Vector2(492f, 136f));
+            var layout = skillBar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 8f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = false;
+            layout.childControlHeight = false;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+            var skills = new Object[5];
+            for (int i = 0; i < skills.Length; i++)
+            {
+                skills[i] = Spawn<SkillButton>(PrefabPaths.SkillButton, skillBar, "Skill" + (i + 1));
+            }
+
+            RectTransform banner = EditorUI.Rect("Banner", hudRoot).Center(new Vector2(0f, 40f), new Vector2(900f, 130f));
+            var bannerGroup = banner.gameObject.AddComponent<CanvasGroup>();
+            bannerGroup.alpha = 0f;
+            bannerGroup.blocksRaycasts = false;
+            Image bannerPanel = EditorUI.Panel("Panel", banner, new Color(0.06f, 0.05f, 0.09f, 0.8f));
+            bannerPanel.rectTransform.Stretch();
+            Text bannerLabel = EditorUI.Label("Label", banner, string.Empty, 60, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            bannerLabel.rectTransform.Stretch(8f);
+
+            RectTransform effects = EditorUI.Rect("Effects", canvas).Stretch();
+            Image flash = EditorUI.Image("Flash", canvas, null, new Color(1f, 1f, 1f, 0f));
+            flash.rectTransform.Stretch();
+            PauseMenu pauseMenu = Spawn<PauseMenu>(PrefabPaths.PauseMenu, canvas, "PauseMenu");
+
+            EditorUI.Wire(hud, "_stageLabel", stageLabel);
+            EditorUI.Wire(hud, "_turnLabel", turnLabel);
+            EditorUI.Wire(hud, "_comboLabel", combo);
+            EditorUI.Wire(hud, "_intentLabel", intent);
+            EditorUI.Wire(hud, "_intentPanel", intentPanel);
+            EditorUI.Wire(hud, "_heroStatusLabel", heroStatus);
+            EditorUI.Wire(hud, "_enemyStatusLabel", enemyStatus);
+            EditorUI.Wire(hud, "_guardianLabel", guardianLabel);
+            EditorUI.Wire(hud, "_messageLabel", message);
+            EditorUI.Wire(hud, "_bannerGroup", bannerGroup);
+            EditorUI.Wire(hud, "_bannerLabel", bannerLabel);
+            EditorUI.Wire(hud, "_pauseButton", pause);
+            EditorUI.Wire(hud, "_bossTag", bossTag);
+
+            // Battle systems
+            var systems = new GameObject("BattleSystems");
+            var battle = systems.AddComponent<BattleManager>();
+            systems.AddComponent<TurnManager>();
+            var boardManager = systems.AddComponent<BoardManager>();
+            var effectManager = systems.AddComponent<EffectManager>();
+
+            EditorUI.Wire(boardManager, "_board", board);
+            EditorUI.Wire(effectManager, "_effectsRoot", effects);
+            EditorUI.Wire(effectManager, "_damageTextPrefab", PrefabBuilder.Load<DamageText>(PrefabPaths.DamageText));
+            EditorUI.Wire(effectManager, "_flashOverlay", flash);
+            EditorUI.Wire(effectManager, "_shakeTarget", world);
+            EditorUI.Wire(effectManager, "_burstSprite", UiAssets.Glow);
+
+            EditorUI.Wire(battle, "_background", background);
+            EditorUI.Wire(battle, "_heroView", hero);
+            EditorUI.Wire(battle, "_guardianView", guardian);
+            EditorUI.Wire(battle, "_enemyView", enemy);
+            EditorUI.Wire(battle, "_bossView", boss);
+            EditorUI.Wire(battle, "_heroHp", heroHp);
+            EditorUI.Wire(battle, "_enemyHp", enemyHp);
+            EditorUI.Wire(battle, "_wordDisplay", word);
+            EditorUI.Wire(battle, "_hud", hud);
+            EditorUI.WireArray(battle, "_skillButtons", skills);
+            EditorUI.Wire(battle, "_pauseMenu", pauseMenu);
+            SaveScene(SceneNames.Battle);
+        }
+
+        // ---------------- Victory ----------------
+
+        private static void BuildVictory()
+        {
+            RectTransform canvas = NewScene(SceneNames.Victory, Color.black);
+            Image background = EditorUI.Background(canvas, Background(0), 1.02f);
+            Dim(canvas, 0.5f);
+            Image glow = EditorUI.Image("Glow", canvas, UiAssets.Glow, new Color(1f, 0.85f, 0.4f, 0.35f));
+            glow.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(420f, -40f), new Vector2(900f, 900f));
+
+            Image enemy = EditorUI.Picture("Enemy", canvas, null);
+            enemy.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-330f, -80f), new Vector2(560f, 560f));
+            Image hero = EditorUI.Picture("Hero", canvas, CharacterArt("Karakter Utama"));
+            hero.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(420f, -60f), new Vector2(620f, 620f));
+
+            Image panel = FramedPanel("Panel", canvas, new Vector2(230f, -10f), new Vector2(900f, 740f));
+            Text title = EditorUI.Label("Title", panel.transform, "Victory!", 84, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.rectTransform.Center(new Vector2(0f, 280f), new Vector2(860f, 110f));
+            Text subtitle = EditorUI.Label("Subtitle", panel.transform, string.Empty, 34, Palette.Parchment);
+            subtitle.rectTransform.Center(new Vector2(0f, 190f), new Vector2(840f, 50f));
+            Text stats = EditorUI.Label("Stats", panel.transform, string.Empty, 32, Palette.Parchment);
+            stats.rectTransform.Center(new Vector2(0f, 40f), new Vector2(800f, 220f));
+            stats.lineSpacing = 1.15f;
+            Text reward = EditorUI.Label("Reward", panel.transform, string.Empty, 32, Palette.TealLight, TextAnchor.MiddleCenter, FontStyle.Bold);
+            reward.rectTransform.Center(new Vector2(0f, -130f), new Vector2(840f, 80f));
+            Button next = EditorUI.Button("Continue", panel.transform, null, new Vector2(170f, -270f), new Vector2(380f, 96f), true, out Text nextLabel);
+            Button menu = EditorUI.Button("MainMenu", panel.transform, "common.mainmenu", new Vector2(-220f, -270f), new Vector2(320f, 96f), false);
+
+            var screen = new GameObject("VictoryScreen").AddComponent<VictoryScreen>();
+            EditorUI.Wire(screen, "_titleLabel", title);
+            EditorUI.Wire(screen, "_subtitleLabel", subtitle);
+            EditorUI.Wire(screen, "_statsLabel", stats);
+            EditorUI.Wire(screen, "_rewardLabel", reward);
+            EditorUI.Wire(screen, "_heroImage", hero);
+            EditorUI.Wire(screen, "_enemyImage", enemy);
+            EditorUI.Wire(screen, "_background", background);
+            EditorUI.Wire(screen, "_continueButton", next);
+            EditorUI.Wire(screen, "_continueLabel", nextLabel);
+            EditorUI.Wire(screen, "_menuButton", menu);
+            EditorUI.Wire(screen, "_panel", panel.rectTransform);
+            SaveScene(SceneNames.Victory);
+        }
+
+        // ---------------- Game Over ----------------
+
+        private static void BuildGameOver()
+        {
+            RectTransform canvas = NewScene(SceneNames.GameOver, Color.black);
+            EditorUI.Background(canvas, Background(4), 1.02f);
+            Image tint = Dim(canvas, 0.7f);
+            tint.color = new Color(0.18f, 0.02f, 0.04f, 0.72f);
+
+            Image enemy = EditorUI.Picture("Enemy", canvas, null);
+            enemy.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-360f, 0f), new Vector2(640f, 640f));
+            Image hero = EditorUI.Picture("Hero", canvas, CharacterArt("Karakter Utama"));
+            hero.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(360f, -120f), new Vector2(520f, 520f));
+
+            Text title = EditorUI.LocLabel("Title", canvas, "gameover.title", 120, new Color(0.9f, 0.3f, 0.25f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.rectTransform.Center(new Vector2(0f, 330f), new Vector2(1200f, 150f));
+            Text body = EditorUI.LocLabel("Body", canvas, "gameover.body", 36, Palette.Parchment);
+            body.rectTransform.Center(new Vector2(0f, 220f), new Vector2(1100f, 60f));
+            Text stats = EditorUI.Label("Stats", canvas, string.Empty, 30, Palette.Parchment);
+            stats.rectTransform.Center(new Vector2(0f, 40f), new Vector2(700f, 220f));
+            stats.lineSpacing = 1.15f;
+
+            Button retry = EditorUI.Button("Retry", canvas, "gameover.retry", new Vector2(0f, -170f), new Vector2(440f, 100f), true);
+            Button chapters = EditorUI.Button("ChapterSelect", canvas, "victory.chapters", new Vector2(-250f, -300f), new Vector2(400f, 86f), false);
+            Button menu = EditorUI.Button("MainMenu", canvas, "common.mainmenu", new Vector2(250f, -300f), new Vector2(400f, 86f), false);
+
+            var screen = new GameObject("GameOverScreen").AddComponent<GameOverScreen>();
+            EditorUI.Wire(screen, "_statsLabel", stats);
+            EditorUI.Wire(screen, "_heroImage", hero);
+            EditorUI.Wire(screen, "_enemyImage", enemy);
+            EditorUI.Wire(screen, "_retryButton", retry);
+            EditorUI.Wire(screen, "_chaptersButton", chapters);
+            EditorUI.Wire(screen, "_menuButton", menu);
+            SaveScene(SceneNames.GameOver);
+        }
+    }
+}

@@ -1,0 +1,102 @@
+using UnityEditor;
+using UnityEngine;
+
+namespace Lexoria.EditorTools
+{
+    /// <summary>
+    /// Import rules for everything under Assets/Art: Sprite (2D and UI),
+    /// sprite mode, pixels per unit, filtering and compression per folder.
+    /// Slicing of the sheets is done by <see cref="SpriteSlicer"/>.
+    /// </summary>
+    public sealed class ArtImportPostprocessor : AssetPostprocessor
+    {
+        public const string ArtRoot = "Assets/Art/";
+
+        private void OnPreprocessTexture()
+        {
+            if (!assetPath.StartsWith(ArtRoot))
+            {
+                return;
+            }
+
+            var importer = (TextureImporter)assetImporter;
+            ArtImportRule rule = ArtImportRule.For(assetPath);
+            rule.Apply(importer);
+        }
+    }
+
+    /// <summary>Per-folder texture settings.</summary>
+    internal readonly struct ArtImportRule
+    {
+        private ArtImportRule(SpriteImportMode mode, float pixelsPerUnit, int maxSize, TextureImporterCompression compression)
+        {
+            Mode = mode;
+            PixelsPerUnit = pixelsPerUnit;
+            MaxSize = maxSize;
+            Compression = compression;
+        }
+
+        public SpriteImportMode Mode { get; }
+        public float PixelsPerUnit { get; }
+        public int MaxSize { get; }
+        public TextureImporterCompression Compression { get; }
+
+        public static ArtImportRule For(string path)
+        {
+            if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Tiles/"))
+            {
+                return new ArtImportRule(SpriteImportMode.Multiple, 330f, 2048, TextureImporterCompression.CompressedHQ);
+            }
+
+            if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Background/"))
+            {
+                return new ArtImportRule(SpriteImportMode.Single, 100f, 2048, TextureImporterCompression.Compressed);
+            }
+
+            if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Characters/") || path.StartsWith(ArtImportPostprocessor.ArtRoot + "Enemies/"))
+            {
+                return new ArtImportRule(SpriteImportMode.Single, 512f, 1024, TextureImporterCompression.CompressedHQ);
+            }
+
+            if (path.EndsWith("/" + SpriteSliceTable.HeartBarFile))
+            {
+                return new ArtImportRule(SpriteImportMode.Multiple, 100f, 2048, TextureImporterCompression.CompressedHQ);
+            }
+
+            return new ArtImportRule(SpriteImportMode.Single, 100f, 2048, TextureImporterCompression.Compressed);
+        }
+
+        /// <summary>True if the importer already matches this rule.</summary>
+        public bool Matches(TextureImporter importer)
+        {
+            return importer.textureType == TextureImporterType.Sprite
+                && importer.spriteImportMode == Mode
+                && Mathf.Approximately(importer.spritePixelsPerUnit, PixelsPerUnit)
+                && importer.maxTextureSize == MaxSize
+                && importer.textureCompression == Compression
+                && !importer.mipmapEnabled;
+        }
+
+        public void Apply(TextureImporter importer)
+        {
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = Mode;
+            importer.spritePixelsPerUnit = PixelsPerUnit;
+            importer.mipmapEnabled = false;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.alphaIsTransparency = importer.DoesSourceTextureHaveAlpha();
+            importer.sRGBTexture = true;
+            importer.maxTextureSize = MaxSize;
+            importer.textureCompression = Compression;
+            importer.crunchedCompression = false;
+
+            var settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            settings.spriteMeshType = SpriteMeshType.FullRect;
+            settings.spriteAlignment = (int)SpriteAlignment.Center;
+            settings.spriteGenerateFallbackPhysicsShape = false;
+            importer.SetTextureSettings(settings);
+        }
+    }
+}

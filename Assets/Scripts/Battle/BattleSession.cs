@@ -1,0 +1,52 @@
+using System;
+
+namespace Lexoria.Battle
+{
+    /// <summary>Numbers shown on the Victory and Game Over screens.</summary>
+    [Serializable]
+    public sealed class BattleStats
+    {
+        public int Turns;
+        public int WordsCast;
+        public string BestWord = string.Empty;
+        public int BestDamage;
+        public int TotalDamage;
+        public string EnemyName = string.Empty;
+
+        public void RecordWord(string word, int damage)
+        {
+            WordsCast++;
+            TotalDamage += damage;
+            if (damage > BestDamage)
+            {
+                BestDamage = damage;
+                BestWord = word.ToUpperInvariant();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The chapter run in progress: which battle is next and how much HP the
+    /// hero carries into it. Lives on the GameManager between scenes.
+    /// </summary>
+    [Serializable]
+    public sealed class BattleSession
+    {
+        public int ChapterIndex;
+        public int BattleIndex;
+        public int HeroHp;
+        public int HeroHpAtBattleStart;
+        public BattleStats LastStats = new BattleStats();
+        public int LastHealAmount;
+        public bool ChapterCompleted;
+        public bool UnlockedNewChapter;
+
+        public BattleSession(int chapterIndex, int heroMaxHp)
+        {
+            ChapterIndex = chapterIndex;
+            BattleIndex = 0;
+            HeroHp = heroMaxHp;
+            HeroHpAtBattleStart = heroMaxHp;
+        }
+    }
+}

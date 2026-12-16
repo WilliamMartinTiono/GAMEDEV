@@ -1,0 +1,731 @@
+using System.Collections;
+using System.Collections.Generic;
+using Lexoria.Battle;
+using Lexoria.Characters;
+using Lexoria.Puzzle;
+using Lexoria.UI;
+using Lexoria.Utilities;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Lexoria.Managers
+{
+    /// <summary>
+    /// Runs one battle: hero vs. enemy, word resolution, enemy AI turns,
+    /// statuses, companion skills, Guardian bonuses, victory and defeat.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class BattleManager : ManagerBase<BattleManager>
+    {
+        private static readonly Color PoisonColor = new Color(0.6f, 0.9f, 0.3f, 1f);
+        private static readonly Color CurseColor = new Color(0.62f, 0.42f, 0.78f, 1f);
+        private static readonly Color ShieldColor = new Color(0.55f, 0.8f, 1f, 1f);
+
+        [Header("Scene")]
+        [SerializeField] private Image _background;
+        [SerializeField] private CharacterView _heroView;
+        [SerializeField] private CharacterView _guardianView;
+        [SerializeField] private CharacterView _enemyView;
+        [SerializeField] private CharacterView _bossView;
+
+        [Header("UI")]
+        [SerializeField] private HPBar _heroHp;
+        [SerializeField] private HPBar _enemyHp;
+        [SerializeField] private WordDisplay _wordDisplay;
+        [SerializeField] private BattleHUD _hud;
+        [SerializeField] private SkillButton[] _skillButtons = new SkillButton[5];
+        [SerializeField] private PauseMenu _pauseMenu;
+
+        [Header("Pacing")]
+        [Min(0f)]
+        [SerializeField] private float _enemyTurnDelay = 0.45f;
+
+        [Min(0f)]
+        [SerializeField] private float _endDelay = 1.3f;
+
+        private readonly List<CharacterData> _companions = new List<CharacterData>();
+        private int[] _cooldowns = new int[0];
+
+        private Combatant _hero;
+        private Combatant _enemy;
+        private EnemyData _enemyData;
+        private CharacterView _activeEnemyView;
+        private EnemyAI _ai;
+        private EnemyIntent _intent;
+        private BattleStats _stats;
+        private int _streak;
+        private int _guardianIndex;
+        private bool _swapUsed;
+        private bool _acting;
+        private bool _ready;
+
+        private TurnManager Turns => TurnManager.Instance;
+        private BoardManager Board => BoardManager.Instance;
+        private CharacterData Guardian => _guardianIndex >= 0 && _guardianIndex < _companions.Count ? _companions[_guardianIndex] : null;
+        private bool Paused => _pauseMenu != null && _pauseMenu.IsOpen;
+
+        // ---------------- Setup ----------------
+
+        private void Start()
+        {
+            StartCoroutine(SetupRoutine());
+        }
+
+        private IEnumerator SetupRoutine()
+        {
+            while (!DictionaryManager.Exists || !DictionaryManager.Instance.IsReady)
+            {
+                yield return null;
+            }
+
+            BattleSession session = GameManager.Instance.EnsureSession();
+            ChapterData chapter = GameManager.Instance.CurrentChapter;
+            BattleData battle = GameManager.Instance.CurrentBattle;
+            if (chapter == null || battle == null || battle.Enemy == null)
+            {
+                Debug.LogError("[Lexoria] Battle has no chapter or enemy data. Run Lexoria > Build Project.");
+                yield break;
+            }
+
+            session.HeroHpAtBattleStart = session.HeroHp;
+            ResourceManager resources = ResourceManager.Instance;
+            CharacterData heroData = resources.Hero;
+            _enemyData = battle.Enemy;
+            _stats = new BattleStats { EnemyName = _enemyData.DisplayName };
+            _streak = 0;
+
+            if (_background != null)
+            {
+                _background.sprite = battle.BackgroundOverride != null ? battle.BackgroundOverride : chapter.Background;
+            }
+
+            _hero = new Combatant(heroData.DisplayName, heroData.MaxHp, session.HeroHp, 0);
+            _enemy = new Combatant(_enemyData.DisplayName, _enemyData.MaxHp, _enemyData.MaxHp, _enemyData.Armour);
+            _hero.Changed += _ => RefreshCombatants();
+            _enemy.Changed += _ => RefreshCombatants();
+            _ai = new EnemyAI(_enemyData, battle.BoardSeed != 0 ? new SeededRandom(battle.BoardSeed ^ 0x5bd1e995) : SeededRandom.FromTime());
+
+            _heroView.Setup(heroData.Sprite);
+            _heroView.StartIdle();
+            _heroHp.Mode = HPBar.DisplayMode.Hearts;
+            _heroHp.SetName(heroData.DisplayName);
+            _heroHp.Set(_hero.Hp, _hero.MaxHp, false);
+
+            bool boss = _enemyData.IsBoss;
+            _enemyView.gameObject.SetActive(!boss);
+            _bossView.gameObject.SetActive(boss);
+            _activeEnemyView = boss ? _bossView : _enemyView;
+            _activeEnemyView.Setup(_enemyData.Sprite, _enemyData.Scale);
+            _activeEnemyView.StartIdle();
+            _enemyHp.Mode = HPBar.DisplayMode.Fill;
+            _enemyHp.SetName(_enemyData.DisplayName);
+            _enemyHp.Set(_enemy.Hp, _enemy.MaxHp, false);
+
+            _companions.Clear();
+            _companions.AddRange(resources.Companions);
+            _cooldowns = new int[_companions.Count];
+            for (int i = 0; i < _companions.Count; i++)
+            {
+                SkillData skill = _companions[i].Skill;
+                _cooldowns[i] = skill != null ? skill.StartingCooldown : 0;
+            }
+
+            for (int i = 0; i < _skillButtons.Length; i++)
+            {
+                SkillButton button = _skillButtons[i];
+                if (button == null)
+                {
+                    continue;
+                }
+
+                bool used = i < _companions.Count;
+                button.gameObject.SetActive(used);
+                if (used)
+                {
+                    int index = i;
+                    button.Bind(_companions[i], () => UseSkill(index), () => SetGuardian(index));
+                }
+            }
+
+            _guardianIndex = 0;
+            if (Guardian != null)
+            {
+                _guardianView.Setup(Guardian.Sprite);
+                _guardianView.StartIdle();
+                _hud.SetGuardian(Guardian.DisplayName);
+            }
+
+            _hud.SetStage(chapter.Number, session.BattleIndex + 1, chapter.Battles.Count, boss);
+            if (_hud.PauseButton != null)
+            {
+                _hud.PauseButton.onClick.AddListener(() =>
+                {
+                    if (!Turns.Phase.Equals(TurnPhase.BattleOver))
+                    {
+                        _pauseMenu.Toggle();
+                    }
+                });
+            }
+
+            _pauseMenu.PauseChanged += OnPauseChanged;
+            Board.SelectionChanged += OnSelectionChanged;
+            Board.WordSubmitted += OnWordSubmitted;
+            Board.Initialize(chapter, resources.Tiles, battle.BoardSeed);
+
+            if (AudioManager.Exists)
+            {
+                AudioManager.Instance.PlayMusic(boss ? MusicId.Boss : MusicId.Battle);
+            }
+
+            Turns.ResetForBattle();
+            _wordDisplay.ShowHint();
+            StartCoroutine(AnimationManager.Instance.SlideIn(_activeEnemyView.Rect, new Vector2(500f, 0f)));
+            yield return Board.PlayIntro();
+
+            _intent = _ai.ChooseIntent(1, _enemy);
+            _ready = true;
+            BeginPlayerTurn();
+        }
+
+        protected override void OnShutdown()
+        {
+            if (BoardManager.Instance != null)
+            {
+                BoardManager.Instance.SelectionChanged -= OnSelectionChanged;
+                BoardManager.Instance.WordSubmitted -= OnWordSubmitted;
+            }
+
+            Time.timeScale = 1f;
+        }
+
+        private void Update()
+        {
+            if (!_ready || InputManager.Instance == null)
+            {
+                return;
+            }
+
+            if (InputManager.Instance.PausePressed && Turns.Phase != TurnPhase.BattleOver && !UIManager.Instance.IsPopupOpen)
+            {
+                _pauseMenu.Toggle();
+            }
+        }
+
+        private void OnPauseChanged(bool paused)
+        {
+            UpdateBoardInput();
+        }
+
+        private void UpdateBoardInput()
+        {
+            Board.InputEnabled = _ready && !Paused && !_acting && Turns.PlayerCanAct;
+            RefreshSkills();
+        }
+
+        // ---------------- Turn flow ----------------
+
+        private void BeginPlayerTurn()
+        {
+            _swapUsed = false;
+            Turns.BeginPlayerTurn();
+            _hud.SetTurn(Turns.TurnNumber);
+            _hud.ShowBanner(Loc.Get("battle.yourturn"));
+            RefreshAll();
+            UpdateBoardInput();
+        }
+
+        private void OnSelectionChanged(WordSelection selection)
+        {
+            if (selection.IsEmpty)
+            {
+                _wordDisplay.ShowHint();
+                return;
+            }
+
+            string word = selection.Word;
+            int letters = selection.LetterCount;
+            if (letters < DictionaryManager.MinimumWordLength)
+            {
+                _wordDisplay.Show(word, WordDisplay.WordState.Building, Loc.Get("battle.word.short"), string.Empty);
+                return;
+            }
+
+            if (!Board.IsWordValid(word, letters))
+            {
+                _wordDisplay.Show(word, WordDisplay.WordState.Building, Loc.Get("battle.word.invalid"), string.Empty);
+                return;
+            }
+
+            var submission = new WordSubmission { Word = word, LetterCount = letters, IsValid = true };
+            submission.Tiles.AddRange(selection.Tiles);
+            WordCategory category = ResourceManager.Instance.Words.GetCategory(word);
+            WordCast cast = submission.ToCast(category);
+            DamageResult preview = DamageCalculator.Calculate(cast, DamageCalculator.NextStreak(_streak, cast), Guardian, _enemyData.WeakCategory, _enemy.Armour);
+            int total = preview.Final + preview.PounceDamage;
+            _wordDisplay.Show(word, WordDisplay.WordState.Valid, Loc.Format("battle.word.damage", total), CategoryText(category));
+        }
+
+        private static string CategoryText(WordCategory category)
+        {
+            return category == WordCategory.None ? string.Empty : Loc.Format("battle.category", Loc.Get("category." + (int)category));
+        }
+
+        private void OnWordSubmitted(WordSubmission submission)
+        {
+            if (!Turns.PlayerCanAct || _acting)
+            {
+                Board.CancelSelection();
+                return;
+            }
+
+            Turns.BeginResolving();
+            UpdateBoardInput();
+            StartCoroutine(submission.IsValid ? ResolveWord(submission) : ResolveInvalid(submission));
+        }
+
+        private IEnumerator ResolveWord(WordSubmission submission)
+        {
+            WordCategory category = ResourceManager.Instance.Words.GetCategory(submission.Word);
+            WordCast cast = submission.ToCast(category);
+            _streak = DamageCalculator.NextStreak(_streak, cast);
+            CharacterData guardian = Guardian;
+            DamageResult result = DamageCalculator.Calculate(cast, _streak, guardian, _enemyData.WeakCategory, _enemy.Armour);
+            _stats.RecordWord(submission.Word, result.Final + result.PounceDamage);
+            _hud.SetCombo(_streak);
+            _wordDisplay.Show(submission.Word, WordDisplay.WordState.Valid, Loc.Format("battle.word.damage", result.Final + result.PounceDamage), CategoryText(category));
+            PlaySfx(SfxId.ValidWord, 1f + 0.04f * cast.LetterCount);
+
+            Vector3 boardCenter = Board.SelectionCenterWorld(submission.Cells);
+            EffectManager.Instance.Burst(boardCenter, new Color(1f, 0.9f, 0.5f, 0.8f), 200f + 30f * cast.LetterCount);
+
+            Coroutine consume = StartCoroutine(Board.ConsumeSelection(submission));
+            yield return _heroView.PlayAttack();
+
+            Vector3 enemyPosition = _activeEnemyView.Rect.position;
+            _enemy.LoseHp(result.Final);
+            PlaySfx(SfxId.Hit);
+            EffectManager.Instance.SpawnText(enemyPosition, result.Final.ToString(), result.Critical ? EffectManager.CritColor : EffectManager.DamageColor, result.Critical ? 1.5f : 1.15f);
+            EffectManager.Instance.Burst(enemyPosition, result.Critical ? EffectManager.CritColor : Color.white);
+            EffectManager.Instance.Shake(result.Critical ? 20f : 10f);
+            if (result.Critical)
+            {
+                EffectManager.Instance.SpawnText(enemyPosition, Loc.Get("battle.crit"), EffectManager.CritColor, 0.9f, new Vector2(0f, 130f));
+            }
+
+            if (result.Weakness)
+            {
+                EffectManager.Instance.SpawnText(enemyPosition, Loc.Get("battle.weak"), EffectManager.CritColor, 0.9f, new Vector2(0f, -110f));
+            }
+
+            yield return _activeEnemyView.PlayHit();
+
+            if (result.PounceDamage > 0 && !_enemy.IsDead && guardian != null)
+            {
+                yield return _guardianView.PlayAttack();
+                _enemy.LoseHp(result.PounceDamage);
+                PlaySfx(SfxId.Hit, 1.2f);
+                EffectManager.Instance.SpawnText(enemyPosition, Loc.Get("battle.pounce") + " " + result.PounceDamage, EffectManager.DamageColor, 1f);
+                yield return _activeEnemyView.PlayHit();
+            }
+
+            ApplyGuardianBonus(guardian, category);
+            yield return consume;
+
+            if (_enemy.IsDead)
+            {
+                yield return Victory();
+                yield break;
+            }
+
+            yield return EnemyTurn();
+        }
+
+        private void ApplyGuardianBonus(CharacterData guardian, WordCategory category)
+        {
+            if (guardian == null || category == WordCategory.None || guardian.GuardianCategory != category)
+            {
+                return;
+            }
+
+            Vector3 heroPosition = _heroView.Rect.position;
+            switch (guardian.GuardianBonus)
+            {
+                case GuardianBonus.Heal:
+                    int healed = _hero.Heal(Mathf.RoundToInt(guardian.GuardianAmount));
+                    if (healed > 0)
+                    {
+                        PlaySfx(SfxId.Heal);
+                        EffectManager.Instance.SpawnText(heroPosition, "+" + healed, EffectManager.HealColor);
+                        StartCoroutine(_heroView.PlayBuff(EffectManager.HealColor));
+                    }
+
+                    break;
+                case GuardianBonus.Shield:
+                    int shield = Mathf.RoundToInt(guardian.GuardianAmount);
+                    _hero.Statuses.Add(StatusType.Shield, 0, shield);
+                    _hero.NotifyChanged();
+                    PlaySfx(SfxId.Shield);
+                    EffectManager.Instance.SpawnText(heroPosition, Loc.Get("status.shield") + " +" + shield, ShieldColor);
+                    break;
+                case GuardianBonus.Dodge:
+                    _hero.Statuses.Add(StatusType.Dodge, 0);
+                    _hero.NotifyChanged();
+                    EffectManager.Instance.SpawnText(heroPosition, Loc.Get("status.dodge"), ShieldColor);
+                    break;
+            }
+        }
+
+        private IEnumerator ResolveInvalid(WordSubmission submission)
+        {
+            _streak = 0;
+            _hud.SetCombo(0);
+            PlaySfx(SfxId.InvalidWord);
+            _wordDisplay.Show(submission.Word, WordDisplay.WordState.Invalid, Loc.Get("battle.word.invalid"), string.Empty);
+            _hud.ShowMessage(Loc.Format("battle.word.miss", submission.Word.ToUpperInvariant()));
+            yield return Board.RejectSelection();
+            yield return EnemyTurn();
+        }
+
+        private IEnumerator EnemyTurn()
+        {
+            Turns.BeginEnemyTurn();
+            UpdateBoardInput();
+            _enemy.Statuses.TickDurations(StatusType.Guard);
+            _hud.ShowBanner(Loc.Get("battle.enemyturn"));
+            yield return new WaitForSeconds(_enemyTurnDelay);
+
+            Vector3 heroPosition = _heroView.Rect.position;
+            Vector3 enemyPosition = _activeEnemyView.Rect.position;
+
+            if (_enemy.Statuses.Has(StatusType.Stun))
+            {
+                _enemy.Statuses.Remove(StatusType.Stun);
+                _enemy.NotifyChanged();
+                EffectManager.Instance.SpawnText(enemyPosition, Loc.Get("battle.stunned"), EffectManager.InfoColor);
+                yield return new WaitForSeconds(0.5f);
+            }
+            else
+            {
+                yield return ExecuteIntent(_intent, heroPosition, enemyPosition);
+            }
+
+            if (_hero.IsDead)
+            {
+                yield return Defeat();
+                yield break;
+            }
+
+            yield return RoundEnd(heroPosition);
+        }
+
+        private IEnumerator ExecuteIntent(EnemyIntent intent, Vector3 heroPosition, Vector3 enemyPosition)
+        {
+            switch (intent.Type)
+            {
+                case EnemyActionType.Attack:
+                case EnemyActionType.HeavyAttack:
+                case EnemyActionType.Drain:
+                {
+                    yield return _activeEnemyView.PlayAttack();
+                    HitResult hit = _hero.TakeHit(intent.Amount);
+                    yield return ShowHeroHit(hit, heroPosition, intent.Type == EnemyActionType.HeavyAttack);
+                    if (intent.Type == EnemyActionType.Drain && hit.Dealt > 0)
+                    {
+                        int drained = _enemy.Heal(Mathf.CeilToInt(hit.Dealt * 0.5f));
+                        if (drained > 0)
+                        {
+                            EffectManager.Instance.SpawnText(enemyPosition, "+" + drained, EffectManager.HealColor);
+                        }
+                    }
+
+                    break;
+                }
+
+                case EnemyActionType.Poison:
+                    yield return _activeEnemyView.PlayAttack();
+                    _hero.Statuses.Add(StatusType.Poison, Mathf.Max(1, intent.Duration), intent.Amount);
+                    _hero.NotifyChanged();
+                    EffectManager.Instance.Burst(heroPosition, PoisonColor);
+                    EffectManager.Instance.SpawnText(heroPosition, Loc.Get("status.poison"), PoisonColor);
+                    PlaySfx(SfxId.HeroHurt, 0.8f);
+                    yield return new WaitForSeconds(0.4f);
+                    break;
+
+                case EnemyActionType.Curse:
+                    yield return AnimationManager.Instance.Pop(_activeEnemyView.Rect, 1.1f, 0.35f);
+                    Board.ApplyModifier(TileModifier.Cursed, intent.Amount);
+                    EffectManager.Instance.Flash(new Color(CurseColor.r, CurseColor.g, CurseColor.b, 0.35f));
+                    yield return new WaitForSeconds(0.4f);
+                    break;
+
+                case EnemyActionType.Heal:
+                    int healed = _enemy.Heal(intent.Amount);
+                    PlaySfx(SfxId.Heal, 0.8f);
+                    EffectManager.Instance.SpawnText(enemyPosition, "+" + healed, EffectManager.HealColor);
+                    yield return _activeEnemyView.PlayBuff(EffectManager.HealColor);
+                    break;
+
+                case EnemyActionType.Guard:
+                    _enemy.Statuses.Add(StatusType.Guard, 1, intent.Amount);
+                    _enemy.NotifyChanged();
+                    PlaySfx(SfxId.Shield, 0.7f);
+                    EffectManager.Instance.SpawnText(enemyPosition, Loc.Format("intent.guard", intent.Amount), ShieldColor);
+                    yield return _activeEnemyView.PlayBuff(ShieldColor);
+                    break;
+            }
+        }
+
+        private IEnumerator ShowHeroHit(HitResult hit, Vector3 heroPosition, bool heavy)
+        {
+            if (hit.Dodged)
+            {
+                EffectManager.Instance.SpawnText(heroPosition, Loc.Get("battle.dodge"), ShieldColor, 1.1f);
+                yield return AnimationManager.Instance.Lunge(_heroView.Rect, Vector2.left, 60f, 0.25f);
+                yield break;
+            }
+
+            if (hit.Absorbed > 0)
+            {
+                PlaySfx(SfxId.Shield);
+                EffectManager.Instance.SpawnText(heroPosition, Loc.Get("status.shield") + " -" + hit.Absorbed, ShieldColor, 0.9f, new Vector2(0f, 110f));
+            }
+
+            if (hit.Dealt > 0)
+            {
+                PlaySfx(SfxId.HeroHurt);
+                EffectManager.Instance.SpawnText(heroPosition, "-" + hit.Dealt, EffectManager.HurtColor, heavy ? 1.5f : 1.15f);
+                EffectManager.Instance.Flash(new Color(1f, 0f, 0f, heavy ? 0.35f : 0.2f));
+                EffectManager.Instance.Shake(heavy ? 22f : 12f);
+                yield return _heroView.PlayHit();
+            }
+        }
+
+        private IEnumerator RoundEnd(Vector3 heroPosition)
+        {
+            StatusEffect poison = _hero.Statuses.Get(StatusType.Poison);
+            if (poison != null)
+            {
+                int dealt = _hero.LoseHp(poison.Amount);
+                EffectManager.Instance.SpawnText(heroPosition, "-" + dealt, PoisonColor);
+                _hero.Statuses.TickDurations(StatusType.Poison);
+                yield return new WaitForSeconds(0.35f);
+                if (_hero.IsDead)
+                {
+                    yield return Defeat();
+                    yield break;
+                }
+            }
+
+            _hero.Statuses.TickDurations(StatusType.DefenceUp);
+            for (int i = 0; i < _cooldowns.Length; i++)
+            {
+                _cooldowns[i] = Mathf.Max(0, _cooldowns[i] - 1);
+            }
+
+            _intent = _ai.ChooseIntent(Turns.EnemyTurnNumber + 1, _enemy);
+            BeginPlayerTurn();
+        }
+
+        private IEnumerator Victory()
+        {
+            Turns.EndBattle();
+            UpdateBoardInput();
+            _stats.Turns = Turns.TurnNumber;
+            PlaySfx(SfxId.Victory);
+            _hud.ShowBanner(Loc.Get("victory.title"));
+            yield return _activeEnemyView.PlayDefeat();
+            yield return new WaitForSeconds(_endDelay);
+            GameManager.Instance.ReportBattleWon(_stats, _hero.Hp);
+        }
+
+        private IEnumerator Defeat()
+        {
+            Turns.EndBattle();
+            UpdateBoardInput();
+            _stats.Turns = Turns.TurnNumber;
+            PlaySfx(SfxId.Defeat);
+            _hud.ShowBanner(Loc.Get("gameover.title"));
+            yield return _heroView.PlayDefeat();
+            yield return new WaitForSeconds(_endDelay);
+            GameManager.Instance.ReportBattleLost(_stats);
+        }
+
+        // ---------------- Companions ----------------
+
+        public void UseSkill(int index)
+        {
+            if (!_ready || _acting || Paused || !Turns.PlayerCanAct || Board.IsBusy || index < 0 || index >= _companions.Count)
+            {
+                return;
+            }
+
+            SkillData skill = _companions[index].Skill;
+            if (skill == null || _cooldowns[index] > 0)
+            {
+                return;
+            }
+
+            StartCoroutine(SkillRoutine(index, skill));
+        }
+
+        private IEnumerator SkillRoutine(int index, SkillData skill)
+        {
+            _acting = true;
+            Board.CancelSelection();
+            UpdateBoardInput();
+            _cooldowns[index] = skill.Cooldown;
+
+            CharacterData companion = _companions[index];
+            Vector3 heroPosition = _heroView.Rect.position;
+            PlaySfx(SfxId.Skill);
+            _hud.ShowBanner(Loc.Format("skill.used", companion.DisplayName, Loc.Get(skill.NameKey)));
+            if (_skillButtons[index] != null)
+            {
+                StartCoroutine(AnimationManager.Instance.Pop(_skillButtons[index].transform, 1.2f, 0.35f));
+            }
+
+            EffectManager.Instance.Burst(heroPosition, skill.EffectColor, 360f);
+            yield return _heroView.PlayBuff(skill.EffectColor);
+
+            switch (skill.Effect)
+            {
+                case SkillEffect.WildRoar:
+                    Board.ApplyModifier(TileModifier.Amber, Mathf.Max(1, Mathf.RoundToInt(skill.Power)));
+                    break;
+
+                case SkillEffect.ShiftCompass:
+                    yield return Board.Reroll(Mathf.Max(0, Mathf.RoundToInt(skill.Power)));
+                    break;
+
+                case SkillEffect.HeartyFeast:
+                {
+                    float share = skill.Item != null && skill.Item.Effect == ItemEffect.HealPercent ? skill.Item.Amount : skill.Power;
+                    int healed = _hero.Heal(DamageCalculator.RoundHalfAway(_hero.MaxHp * share));
+                    PlaySfx(SfxId.Heal);
+                    EffectManager.Instance.SpawnText(heroPosition, "+" + healed, EffectManager.HealColor, 1.2f);
+                    break;
+                }
+
+                case SkillEffect.PrismCleanse:
+                {
+                    int cleansed = Board.Cleanse() + _hero.Statuses.RemoveDebuffs();
+                    _hero.NotifyChanged();
+                    if (cleansed == 0)
+                    {
+                        _cooldowns[index] = 0;
+                        _hud.ShowMessage(Loc.Get("skill.noeffect"));
+                    }
+
+                    break;
+                }
+
+                case SkillEffect.PressurePoint:
+                    _enemy.Statuses.Add(StatusType.Stun, Mathf.Max(1, Mathf.RoundToInt(skill.Power)));
+                    _hero.Statuses.Add(StatusType.DefenceUp, Mathf.Max(1, skill.Duration));
+                    _enemy.NotifyChanged();
+                    _hero.NotifyChanged();
+                    EffectManager.Instance.SpawnText(_activeEnemyView.Rect.position, Loc.Get("battle.stunned"), EffectManager.InfoColor, 1.1f);
+                    yield return _activeEnemyView.PlayHit();
+                    break;
+            }
+
+            _acting = false;
+            RefreshAll();
+            UpdateBoardInput();
+        }
+
+        public void SetGuardian(int index)
+        {
+            if (!_ready || _acting || Paused || !Turns.PlayerCanAct || index == _guardianIndex || index < 0 || index >= _companions.Count)
+            {
+                return;
+            }
+
+            if (_swapUsed)
+            {
+                _hud.ShowMessage(Loc.Get("battle.guardian.used"));
+                return;
+            }
+
+            _swapUsed = true;
+            _guardianIndex = index;
+            CharacterData guardian = Guardian;
+            _guardianView.Setup(guardian.Sprite);
+            _guardianView.StartIdle();
+            StartCoroutine(AnimationManager.Instance.SlideIn(_guardianView.Rect, new Vector2(-200f, 0f), 0.35f));
+            _hud.SetGuardian(guardian.DisplayName);
+            _hud.ShowMessage(Loc.Format("battle.guardian.swapped", guardian.DisplayName));
+            PlaySfx(SfxId.Click);
+            RefreshAll();
+
+            // The word preview depends on the Guardian.
+            if (!Board.Selection.IsEmpty)
+            {
+                OnSelectionChanged(Board.Selection);
+            }
+        }
+
+        // ---------------- Refresh ----------------
+
+        private void RefreshAll()
+        {
+            RefreshCombatants();
+            RefreshSkills();
+        }
+
+        private void RefreshCombatants()
+        {
+            if (_hero == null || _enemy == null)
+            {
+                return;
+            }
+
+            _heroHp.Set(_hero.Hp, _hero.MaxHp);
+            _enemyHp.Set(_enemy.Hp, _enemy.MaxHp);
+            _hud.SetStatuses(_hero.Statuses.Describe(), _enemy.Statuses.Describe());
+
+            if (_enemyData.Seals > 0)
+            {
+                float perSeal = _enemy.MaxHp / (float)_enemyData.Seals;
+                _activeEnemyView.SetSeals(Mathf.CeilToInt(_enemy.Hp / perSeal), _enemyData.Seals);
+            }
+
+            if (_intent != null)
+            {
+                if (_enemy.Statuses.Has(StatusType.Stun))
+                {
+                    _hud.SetIntent(Loc.Get("intent.stunned"), false);
+                }
+                else
+                {
+                    bool dangerous = _intent.Type == EnemyActionType.HeavyAttack || ((_intent.Type == EnemyActionType.Attack || _intent.Type == EnemyActionType.Drain) && _intent.Amount >= _hero.Hp);
+                    _hud.SetIntent(_intent.Describe(), dangerous);
+                }
+            }
+        }
+
+        private void RefreshSkills()
+        {
+            bool canAct = _ready && !Paused && !_acting && Turns != null && Turns.PlayerCanAct;
+            for (int i = 0; i < _skillButtons.Length && i < _companions.Count; i++)
+            {
+                SkillButton button = _skillButtons[i];
+                if (button == null)
+                {
+                    continue;
+                }
+
+                SkillData skill = _companions[i].Skill;
+                button.Refresh(_cooldowns[i], skill != null ? skill.Cooldown : 1, canAct, i == _guardianIndex, !_swapUsed);
+            }
+        }
+
+        private static void PlaySfx(SfxId id, float pitch = 1f)
+        {
+            if (AudioManager.Exists)
+            {
+                AudioManager.Instance.PlaySfx(id, pitch);
+            }
+        }
+    }
+}
