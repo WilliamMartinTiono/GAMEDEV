@@ -87,8 +87,16 @@ namespace Lexoria.EditorTools
             RectTransform body = EditorUI.Rect("Body", root).Stretch();
             Image sprite = EditorUI.Picture("Sprite", body, null);
             sprite.rectTransform.Stretch();
+            var motion = sprite.gameObject.AddComponent<SpriteMotion>();
+            EditorUI.SetBool(motion, "_facesRight", facesRight);
+            if (boss)
+            {
+                EditorUI.SetFloat(motion, "_breathPeriod", 2.2f);
+                EditorUI.SetFloat(motion, "_swayAmount", 0.02f);
+            }
 
             EditorUI.Wire(view, "_body", body);
+            EditorUI.Wire(view, "_motion", motion);
             EditorUI.Wire(view, "_image", sprite);
             EditorUI.Wire(view, "_shadow", shadow);
             EditorUI.Wire(view, "_aura", aura);
@@ -108,31 +116,31 @@ namespace Lexoria.EditorTools
 
         private static void BuildLetterTile()
         {
-            RectTransform root = EditorUI.Rect("LetterTile", null).Center(Vector2.zero, new Vector2(96f, 96f));
+            RectTransform root = EditorUI.Rect("LetterTile", null).Center(Vector2.zero, new Vector2(150f, 150f));
             var tile = root.gameObject.AddComponent<LetterTile>();
 
             Image selection = EditorUI.Panel("Selection", root, BoardManager.SelectValid);
-            selection.rectTransform.Stretch(-8f);
+            selection.rectTransform.Stretch(-10f);
             selection.enabled = false;
 
             Image letter = EditorUI.Picture("Letter", root, null);
             letter.rectTransform.Stretch();
 
-            Text fallback = EditorUI.Label("Fallback", root, "A", 52, new Color(0.22f, 0.15f, 0.08f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold, false);
+            Text fallback = EditorUI.Label("Fallback", root, "A", 82, new Color(0.22f, 0.15f, 0.08f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold, false);
             fallback.rectTransform.Stretch();
 
-            Text qu = EditorUI.Label("Qu", root, "u", 30, new Color(0.35f, 0.2f, 0.05f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold, false);
-            qu.rectTransform.Center(new Vector2(24f, -20f), new Vector2(30f, 34f));
+            Text qu = EditorUI.Label("Qu", root, "u", 46, new Color(0.35f, 0.2f, 0.05f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold, false);
+            qu.rectTransform.Center(new Vector2(37f, -31f), new Vector2(46f, 52f));
             var quOutline = qu.gameObject.AddComponent<Outline>();
             quOutline.effectColor = new Color(1f, 0.9f, 0.6f, 0.9f);
-            quOutline.effectDistance = new Vector2(1.5f, -1.5f);
+            quOutline.effectDistance = new Vector2(2f, -2f);
 
-            Text value = EditorUI.Label("Value", root, string.Empty, 18, Palette.Parchment, TextAnchor.MiddleCenter, FontStyle.Bold);
-            value.rectTransform.Center(new Vector2(33f, 33f), new Vector2(24f, 24f));
+            Text value = EditorUI.Label("Value", root, string.Empty, 26, Palette.Parchment, TextAnchor.MiddleCenter, FontStyle.Bold);
+            value.rectTransform.Center(new Vector2(52f, 52f), new Vector2(38f, 38f));
 
             Image badge = EditorUI.Image("Badge", root, UiAssets.Knob, new Color(0.95f, 0.6f, 0.1f, 1f));
-            badge.rectTransform.Center(new Vector2(-33f, 33f), new Vector2(28f, 28f));
-            Text badgeLabel = EditorUI.Label("BadgeLabel", badge.transform, "+", 22, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            badge.rectTransform.Center(new Vector2(-52f, 52f), new Vector2(42f, 42f));
+            Text badgeLabel = EditorUI.Label("BadgeLabel", badge.transform, "+", 32, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             badgeLabel.rectTransform.Stretch();
             badge.gameObject.SetActive(false);
 
@@ -148,7 +156,7 @@ namespace Lexoria.EditorTools
 
         private static void BuildPuzzleBoard()
         {
-            RectTransform root = EditorUI.Rect("PuzzleBoard", null).Center(Vector2.zero, new Vector2(820f, 820f));
+            RectTransform root = EditorUI.Rect("PuzzleBoard", null).Center(Vector2.zero, new Vector2(650f, 650f));
             root.gameObject.tag = ProjectLayers.TagBoard;
             Image backdrop = EditorUI.Panel("Backdrop", root, new Color(0.08f, 0.06f, 0.12f, 0.72f));
             backdrop.rectTransform.Stretch();
@@ -159,6 +167,8 @@ namespace Lexoria.EditorTools
             var board = root.gameObject.AddComponent<PuzzleBoard>();
             EditorUI.Wire(board, "_tilePrefab", Load<LetterTile>(PrefabPaths.LetterTile));
             EditorUI.Wire(board, "_tileRoot", tiles);
+            EditorUI.SetFloat(board, "_cellSize", 150f);
+            EditorUI.SetFloat(board, "_spacing", 10f);
             Save(root.gameObject, PrefabPaths.PuzzleBoard);
         }
 
@@ -180,6 +190,9 @@ namespace Lexoria.EditorTools
             frame.type = Image.Type.Simple;
             frame.rectTransform.Stretch();
 
+            // Dark track behind the fill so the empty heart outlines of the frame art do not show through.
+            Image fillBack = EditorUI.Panel("FillBack", root, new Color(0.1f, 0.05f, 0.07f, 1f));
+            fillBack.rectTransform.StretchAnchors(new Vector2(0.03f, 0.14f), new Vector2(0.97f, 0.86f));
             Image trail = EditorUI.Filled("Trail", root, Palette.HpTrail, Image.FillMethod.Horizontal);
             trail.rectTransform.StretchAnchors(new Vector2(0.045f, 0.2f), new Vector2(0.955f, 0.8f));
             Image fill = EditorUI.Filled("Fill", root, Palette.HpRed, Image.FillMethod.Horizontal);
@@ -205,6 +218,7 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(bar, "_heartEmpty", empty);
             EditorUI.Wire(bar, "_fill", fill);
             EditorUI.Wire(bar, "_trail", trail);
+            EditorUI.Wire(bar, "_fillBack", fillBack);
             EditorUI.Wire(bar, "_valueLabel", value);
             EditorUI.Wire(bar, "_nameLabel", displayName);
             Save(root.gameObject, PrefabPaths.HPBar);

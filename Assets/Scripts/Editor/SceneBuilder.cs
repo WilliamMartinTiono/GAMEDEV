@@ -332,7 +332,7 @@ namespace Lexoria.EditorTools
             boss.gameObject.SetActive(false);
 
             PuzzleBoard board = Spawn<PuzzleBoard>(PrefabPaths.PuzzleBoard, world, "PuzzleBoard");
-            ((RectTransform)board.transform).anchoredPosition = new Vector2(0f, -55f);
+            ((RectTransform)board.transform).anchoredPosition = new Vector2(0f, -35f);
 
             // HUD
             RectTransform hudRoot = EditorUI.Rect("HUD", canvas).Stretch();
@@ -374,7 +374,22 @@ namespace Lexoria.EditorTools
             Text guardianLabel = EditorUI.Label("GuardianLabel", hudRoot, string.Empty, 24, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             guardianLabel.rectTransform.Place(new Vector2(0f, 0f), new Vector2(280f, 185f), new Vector2(480f, 36f));
             Text message = EditorUI.Label("Message", hudRoot, string.Empty, 26, Palette.Parchment);
-            message.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 38f), new Vector2(900f, 40f));
+            message.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(900f, 36f));
+
+            // Word tray (picked letters) and the Attack / Scramble / Clear buttons.
+            RectTransform trayRect = EditorUI.Rect("WordTray", hudRoot).Center(new Vector2(0f, 337f), new Vector2(900f, 74f));
+            Image trayBack = EditorUI.Panel("Backdrop", trayRect, new Color(0.08f, 0.06f, 0.12f, 0.6f));
+            trayBack.rectTransform.Stretch(-6f);
+            RectTransform traySlots = EditorUI.Rect("Slots", trayRect).Stretch(3f);
+            var tray = trayRect.gameObject.AddComponent<WordTray>();
+            EditorUI.Wire(tray, "_slotRoot", traySlots);
+            EditorUI.Wire(tray, "_font", UiAssets.Font);
+            EditorUI.SetFloat(tray, "_maxSlotSize", 68f);
+
+            Button scramble = EditorUI.Button("ScrambleButton", hudRoot, "battle.scramble", new Vector2(-270f, -425f), new Vector2(220f, 76f), false);
+            Button attack = EditorUI.Button("AttackButton", hudRoot, "battle.attack", new Vector2(0f, -425f), new Vector2(280f, 84f), true, out Text attackLabel);
+            attackLabel.fontSize = 40;
+            Button clear = EditorUI.Button("ClearButton", hudRoot, "battle.clear", new Vector2(270f, -425f), new Vector2(220f, 76f), false);
 
             RectTransform skillBar = EditorUI.Rect("SkillBar", hudRoot).Place(new Vector2(0f, 0f), new Vector2(280f, 95f), new Vector2(492f, 136f));
             var layout = skillBar.gameObject.AddComponent<HorizontalLayoutGroup>();
@@ -426,6 +441,8 @@ namespace Lexoria.EditorTools
             var effectManager = systems.AddComponent<EffectManager>();
 
             EditorUI.Wire(boardManager, "_board", board);
+            EditorUI.SetInt(boardManager, "_columns", 4);
+            EditorUI.SetInt(boardManager, "_rows", 4);
             EditorUI.Wire(effectManager, "_effectsRoot", effects);
             EditorUI.Wire(effectManager, "_damageTextPrefab", PrefabBuilder.Load<DamageText>(PrefabPaths.DamageText));
             EditorUI.Wire(effectManager, "_flashOverlay", flash);
@@ -440,6 +457,10 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(battle, "_heroHp", heroHp);
             EditorUI.Wire(battle, "_enemyHp", enemyHp);
             EditorUI.Wire(battle, "_wordDisplay", word);
+            EditorUI.Wire(battle, "_wordTray", tray);
+            EditorUI.Wire(battle, "_attackButton", attack);
+            EditorUI.Wire(battle, "_scrambleButton", scramble);
+            EditorUI.Wire(battle, "_clearButton", clear);
             EditorUI.Wire(battle, "_hud", hud);
             EditorUI.WireArray(battle, "_skillButtons", skills);
             EditorUI.Wire(battle, "_pauseMenu", pauseMenu);

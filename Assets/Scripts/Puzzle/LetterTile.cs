@@ -26,6 +26,8 @@ namespace Lexoria.Puzzle
         [SerializeField] private Text _valueLabel;
 
         private RectTransform _rect;
+        private Color _tint = Color.white;
+        private bool _selected;
         private Coroutine _moveRoutine;
         private Coroutine _scaleRoutine;
 
@@ -93,10 +95,8 @@ namespace Lexoria.Puzzle
                     break;
             }
 
-            if (_letterImage != null && _letterImage.sprite != null)
-            {
-                _letterImage.color = tint;
-            }
+            _tint = tint;
+            ApplyTint();
 
             if (_modifierBadge != null)
             {
@@ -110,15 +110,26 @@ namespace Lexoria.Puzzle
             }
         }
 
+        /// <summary>A picked letter is lifted out of the board: faded, framed and slightly shrunk.</summary>
         public void SetSelected(bool selected, Color color)
         {
+            _selected = selected;
             if (_selectionFrame != null)
             {
                 _selectionFrame.enabled = selected;
                 _selectionFrame.color = color;
             }
 
-            SetScale(selected ? 1.08f : 1f, 0.08f);
+            ApplyTint();
+            SetScale(selected ? 0.9f : 1f, 0.08f);
+        }
+
+        private void ApplyTint()
+        {
+            if (_letterImage != null && _letterImage.sprite != null)
+            {
+                _letterImage.color = new Color(_tint.r, _tint.g, _tint.b, _selected ? 0.35f : 1f);
+            }
         }
 
         public void SetAnchoredPosition(Vector2 position)

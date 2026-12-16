@@ -32,6 +32,10 @@ namespace Lexoria.Managers
         [SerializeField] private HPBar _heroHp;
         [SerializeField] private HPBar _enemyHp;
         [SerializeField] private WordDisplay _wordDisplay;
+        [SerializeField] private WordTray _wordTray;
+        [SerializeField] private Button _attackButton;
+        [SerializeField] private Button _scrambleButton;
+        [SerializeField] private Button _clearButton;
         [SerializeField] private BattleHUD _hud;
         [SerializeField] private SkillButton[] _skillButtons = new SkillButton[5];
         [SerializeField] private PauseMenu _pauseMenu;
@@ -58,6 +62,7 @@ namespace Lexoria.Managers
         private bool _swapUsed;
         private bool _acting;
         private bool _ready;
+        private int _trayCount;
 
         private TurnManager Turns => TurnManager.Instance;
         private BoardManager Board => BoardManager.Instance;
@@ -167,6 +172,27 @@ namespace Lexoria.Managers
                 });
             }
 
+            if (_attackButton != null)
+            {
+                _attackButton.onClick.AddListener(OnAttackPressed);
+            }
+
+            if (_scrambleButton != null)
+            {
+                _scrambleButton.onClick.AddListener(OnScramblePressed);
+            }
+
+            if (_clearButton != null)
+            {
+                _clearButton.onClick.AddListener(OnClearPressed);
+            }
+
+            if (_wordTray != null)
+            {
+                _wordTray.SetClickHandler(index => Board.RemoveFromWord(index));
+                _wordTray.Show(null, null);
+            }
+
             _pauseMenu.PauseChanged += OnPauseChanged;
             Board.SelectionChanged += OnSelectionChanged;
             Board.WordSubmitted += OnWordSubmitted;
@@ -205,6 +231,9 @@ namespace Lexoria.Managers
                 return;
             }
 
+            // Board busy state changes inside coroutines, so keep the buttons in step.
+            RefreshWordButtons();
+
             if (InputManager.Instance.PausePressed && Turns.Phase != TurnPhase.BattleOver && !UIManager.Instance.IsPopupOpen)
             {
                 _pauseMenu.Toggle();
@@ -220,6 +249,79 @@ namespace Lexoria.Managers
         {
             Board.InputEnabled = _ready && !Paused && !_acting && Turns.PlayerCanAct;
             RefreshSkills();
+            RefreshWordButtons();
+        }
+
+        private void RefreshWordButtons()
+        {
+            bool canAct = Board.InputEnabled && !Board.IsBusy;
+            if (_attackButton != null)
+            {
+                _attackButton.interactable = canAct && Board.CanSubmit;
+            }
+
+            if (_scrambleButton != null)
+            {
+                _scrambleButton.interactable = canAct;
+            }
+
+            if (_clearButton != null)
+            {
+                _clearButton.interactable = canAct && !Board.Selection.IsEmpty;
+            }
+        }
+
+        // ---------------- Word buttons ----------------
+
+        private void OnAttackPressed()
+        {
+            if (!_ready || _acting || Paused || !Turns.PlayerCanAct)
+            {
+                return;
+            }
+
+            if (!Board.Submit())
+            {
+                PlaySfx(SfxId.InvalidWord);
+                if (!Board.Selection.IsEmpty)
+                {
+                    StartCoroutine(Board.RejectSelection());
+                }
+            }
+        }
+
+        private void OnClearPressed()
+        {
+            if (!_ready || _acting || Paused || !Turns.PlayerCanAct || Board.IsBusy)
+            {
+                return;
+            }
+
+            PlaySfx(SfxId.Deselect);
+            Board.CancelSelection();
+        }
+
+        private void OnScramblePressed()
+        {
+            if (!_ready || _acting || Paused || !Turns.PlayerCanAct || Board.IsBusy)
+            {
+                return;
+            }
+
+            StartCoroutine(ScrambleRoutine());
+        }
+
+        /// <summary>Redraws every letter. Costs the turn, so the enemy acts next.</summary>
+        private IEnumerator ScrambleRoutine()
+        {
+            Turns.BeginResolving();
+            UpdateBoardInput();
+            _streak = 0;
+            _hud.SetCombo(0);
+            _hud.ShowMessage(Loc.Get("battle.scrambled"));
+            PlaySfx(SfxId.Skill, 0.9f);
+            yield return Board.Reroll(0);
+            yield return EnemyTurn();
         }
 
         // ---------------- Turn flow ----------------
@@ -236,6 +338,18 @@ namespace Lexoria.Managers
 
         private void OnSelectionChanged(WordSelection selection)
         {
+            if (_wordTray != null)
+            {
+                int before = _trayCount;
+                _wordTray.Show(selection.Tiles, TraySprite);
+                _trayCount = selection.Count;
+                if (_trayCount > before)
+                {
+                    _wordTray.PopLast(_trayCount);
+                }
+            }
+
+            RefreshWordButtons();
             if (selection.IsEmpty)
             {
                 _wordDisplay.ShowHint();
@@ -263,6 +377,12 @@ namespace Lexoria.Managers
             DamageResult preview = DamageCalculator.Calculate(cast, DamageCalculator.NextStreak(_streak, cast), Guardian, _enemyData.WeakCategory, _enemy.Armour);
             int total = preview.Final + preview.PounceDamage;
             _wordDisplay.Show(word, WordDisplay.WordState.Valid, Loc.Format("battle.word.damage", total), CategoryText(category));
+        }
+
+        private Sprite TraySprite(BoardTile tile)
+        {
+            ChapterData chapter = GameManager.Instance.CurrentChapter;
+            return chapter != null ? chapter.GetLetterSprite(tile.Data.SpriteIndex) : null;
         }
 
         private static string CategoryText(WordCategory category)

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Lexoria.Puzzle
 {
     /// <summary>
-    /// Layout of the 8x8 grid on the canvas: creates the tile views and maps
+    /// Layout of the letter grid on the canvas: creates the tile views and maps
     /// between cells, local positions and screen positions.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
@@ -14,10 +14,10 @@ namespace Lexoria.Puzzle
         [SerializeField] private RectTransform _tileRoot;
 
         [Min(16f)]
-        [SerializeField] private float _cellSize = 96f;
+        [SerializeField] private float _cellSize = 150f;
 
         [Min(0f)]
-        [SerializeField] private float _spacing = 4f;
+        [SerializeField] private float _spacing = 10f;
 
         private LetterTile[,] _views;
         private Canvas _canvas;

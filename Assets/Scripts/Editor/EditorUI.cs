@@ -297,6 +297,28 @@ namespace Lexoria.EditorTools
             }
         }
 
+        public static void SetFloat(Object target, string field, float value)
+        {
+            var serialized = new SerializedObject(target);
+            SerializedProperty property = serialized.FindProperty(field);
+            if (property != null)
+            {
+                property.floatValue = value;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        public static void SetInt(Object target, string field, int value)
+        {
+            var serialized = new SerializedObject(target);
+            SerializedProperty property = serialized.FindProperty(field);
+            if (property != null)
+            {
+                property.intValue = value;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
         public static void SetBool(Object target, string field, bool value)
         {
             var serialized = new SerializedObject(target);

@@ -12,12 +12,14 @@ namespace Lexoria.Puzzle
     }
 
     /// <summary>
-    /// The chain of cells being dragged. Each new cell must touch the previous
-    /// one (8 directions) and can only be used once; dragging back onto the
-    /// previous cell undoes the last letter.
+    /// Letters picked for the next word, in spelling order. Any tile on the
+    /// board can be picked in any order (Bookworm Adventures style); a tile
+    /// can only be used once, and picking it again takes it back out.
     /// </summary>
     public sealed class WordSelection
     {
+        public const int MaxTiles = 16;
+
         private readonly List<Vector2Int> _cells = new List<Vector2Int>();
         private readonly List<BoardTile> _tiles = new List<BoardTile>();
         private readonly StringBuilder _builder = new StringBuilder();
@@ -26,7 +28,6 @@ namespace Lexoria.Puzzle
         public IReadOnlyList<BoardTile> Tiles => _tiles;
         public int Count => _cells.Count;
         public bool IsEmpty => _cells.Count == 0;
-        public Vector2Int Last => _cells[_cells.Count - 1];
 
         public int LetterCount
         {
@@ -47,29 +48,17 @@ namespace Lexoria.Puzzle
             return _cells.Contains(cell);
         }
 
-        public void Begin(Vector2Int cell, BoardTile tile)
+        /// <summary>Adds the tile at the end of the word, or removes it if it is already in the word.</summary>
+        public SelectionChange Toggle(Vector2Int cell, BoardTile tile)
         {
-            Clear();
-            _cells.Add(cell);
-            _tiles.Add(tile);
-        }
-
-        /// <summary>Extends or shortens the chain toward <paramref name="cell"/>.</summary>
-        public SelectionChange TryStep(Vector2Int cell, BoardTile tile)
-        {
-            if (_cells.Count == 0 || tile == null || cell == Last)
+            int index = _cells.IndexOf(cell);
+            if (index >= 0)
             {
-                return SelectionChange.None;
-            }
-
-            if (_cells.Count >= 2 && cell == _cells[_cells.Count - 2])
-            {
-                _cells.RemoveAt(_cells.Count - 1);
-                _tiles.RemoveAt(_tiles.Count - 1);
+                RemoveAt(index);
                 return SelectionChange.Removed;
             }
 
-            if (_cells.Contains(cell) || !BoardModel.AreAdjacent(Last, cell))
+            if (tile == null || _cells.Count >= MaxTiles)
             {
                 return SelectionChange.None;
             }
@@ -77,6 +66,22 @@ namespace Lexoria.Puzzle
             _cells.Add(cell);
             _tiles.Add(tile);
             return SelectionChange.Added;
+        }
+
+        public void RemoveAt(int index)
+        {
+            if (index < 0 || index >= _cells.Count)
+            {
+                return;
+            }
+
+            _cells.RemoveAt(index);
+            _tiles.RemoveAt(index);
+        }
+
+        public void RemoveLast()
+        {
+            RemoveAt(_cells.Count - 1);
         }
 
         public void Clear()

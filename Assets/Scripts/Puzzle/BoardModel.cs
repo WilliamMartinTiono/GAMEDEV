@@ -122,7 +122,7 @@ namespace Lexoria.Puzzle
     }
 
     /// <summary>
-    /// The 8x8 letter grid. Row 0 is the bottom row. Holds no Unity objects,
+    /// The letter grid (4x4 in battle). Row 0 is the bottom row. Holds no Unity objects,
     /// so every rule here is testable without a scene.
     /// </summary>
     public sealed class BoardModel

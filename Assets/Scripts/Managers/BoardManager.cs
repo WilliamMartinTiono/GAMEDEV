@@ -45,9 +45,10 @@ namespace Lexoria.Managers
     }
 
     /// <summary>
-    /// Runs the letter board: generation, drag selection (8 directions, no
-    /// reuse, drag back to undo), live word feedback, dictionary check on
-    /// release, and the remove - gravity - refill sequence.
+    /// Runs the letter board (Bookworm Adventures style): generation, tap any
+    /// letters in any order to build a word (tap again to take a letter back),
+    /// live word feedback, dictionary check, Attack, and the remove - gravity -
+    /// refill sequence.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class BoardManager : ManagerBase<BoardManager>
@@ -58,18 +59,14 @@ namespace Lexoria.Managers
 
         [SerializeField] private PuzzleBoard _board;
 
-        [Min(4)]
-        [SerializeField] private int _columns = 8;
+        [Min(3)]
+        [SerializeField] private int _columns = 4;
 
-        [Min(4)]
-        [SerializeField] private int _rows = 8;
+        [Min(3)]
+        [SerializeField] private int _rows = 4;
 
         [Range(0f, 0.6f)]
         [SerializeField] private float _minimumVowelShare = 0.25f;
-
-        [Tooltip("Hit radius in cells while dragging. Below 0.5 makes diagonals easier.")]
-        [Range(0.3f, 0.5f)]
-        [SerializeField] private float _dragHitRadius = 0.4f;
 
         private readonly WordSelection _selection = new WordSelection();
         private readonly List<TileMove> _moves = new List<TileMove>();
@@ -78,7 +75,6 @@ namespace Lexoria.Managers
         private BoardModel _model;
         private ChapterData _chapter;
         private SeededRandom _random;
-        private bool _dragging;
 
         public PuzzleBoard Board => _board;
         public BoardModel Model => _model;
@@ -86,10 +82,10 @@ namespace Lexoria.Managers
         public bool InputEnabled { get; set; }
         public bool IsBusy { get; private set; }
 
-        /// <summary>Raised on every change while dragging (word in lower case, may be empty).</summary>
+        /// <summary>Raised whenever a letter is added to or removed from the word (may be empty).</summary>
         public event Action<WordSelection> SelectionChanged;
 
-        /// <summary>Raised when the player releases a selection of at least one tile.</summary>
+        /// <summary>Raised when the player attacks with the current word.</summary>
         public event Action<WordSubmission> WordSubmitted;
 
         public void Initialize(ChapterData chapter, IReadOnlyList<TileData> tiles, int seed)
@@ -139,57 +135,36 @@ namespace Lexoria.Managers
 
         private void Update()
         {
-            if (_model == null || IsBusy)
+            if (_model == null || IsBusy || !InputEnabled)
             {
                 return;
             }
 
             InputManager input = InputManager.Instance;
-            if (input == null)
+            if (input != null && input.PointerDown && _board.TryGetCell(input.PointerPosition, 0.48f, out Vector2Int cell))
             {
-                return;
-            }
-
-            if (!InputEnabled)
-            {
-                if (_dragging)
+                SelectionChange change = _selection.Toggle(cell, _model.Get(cell));
+                if (change != SelectionChange.None)
                 {
-                    CancelSelection();
+                    OnSelectionChanged(change == SelectionChange.Added);
                 }
-
-                return;
             }
-
-            if (!_dragging)
-            {
-                if (input.PointerDown && _board.TryGetCell(input.PointerPosition, 0.5f, out Vector2Int start))
-                {
-                    _dragging = true;
-                    _selection.Begin(start, _model.Get(start));
-                    OnSelectionChanged(true);
-                }
-
-                return;
-            }
-
-            if (input.PointerHeld)
-            {
-                if (_board.TryGetCell(input.PointerPosition, _dragHitRadius, out Vector2Int cell))
-                {
-                    SelectionChange change = _selection.TryStep(cell, _model.Get(cell));
-                    if (change != SelectionChange.None)
-                    {
-                        OnSelectionChanged(change == SelectionChange.Added);
-                    }
-                }
-
-                return;
-            }
-
-            // Released (or focus lost while dragging).
-            _dragging = false;
-            Submit();
         }
+
+        /// <summary>Takes the letter at <paramref name="index"/> in the word back to the board.</summary>
+        public void RemoveFromWord(int index)
+        {
+            if (IsBusy || !InputEnabled || index < 0 || index >= _selection.Count)
+            {
+                return;
+            }
+
+            _selection.RemoveAt(index);
+            OnSelectionChanged(false);
+        }
+
+        /// <summary>True when the current word can be used to attack.</summary>
+        public bool CanSubmit => !IsBusy && InputEnabled && IsWordValid(_selection.Word, _selection.LetterCount);
 
         private void OnSelectionChanged(bool added)
         {
@@ -222,34 +197,28 @@ namespace Lexoria.Managers
             return letterCount >= DictionaryManager.MinimumWordLength && DictionaryManager.Exists && DictionaryManager.Instance.IsValid(word);
         }
 
-        private void Submit()
+        /// <summary>Attack: sends the current word if the dictionary accepts it.</summary>
+        public bool Submit()
         {
-            if (_selection.IsEmpty)
+            if (!CanSubmit)
             {
-                return;
-            }
-
-            if (_selection.LetterCount < DictionaryManager.MinimumWordLength)
-            {
-                // Taps and 1-2 letter drags are not word attempts: drop them without costing the turn.
-                CancelSelection();
-                return;
+                return false;
             }
 
             var submission = new WordSubmission
             {
                 Word = _selection.Word,
-                LetterCount = _selection.LetterCount
+                LetterCount = _selection.LetterCount,
+                IsValid = true
             };
             submission.Cells.AddRange(_selection.Cells);
             submission.Tiles.AddRange(_selection.Tiles);
-            submission.IsValid = IsWordValid(submission.Word, submission.LetterCount);
             WordSubmitted?.Invoke(submission);
+            return true;
         }
 
         public void CancelSelection()
         {
-            _dragging = false;
             _selection.Clear();
             RefreshHighlights(Color.clear);
             SelectionChanged?.Invoke(_selection);

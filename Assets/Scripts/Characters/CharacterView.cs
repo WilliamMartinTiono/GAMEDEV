@@ -7,8 +7,9 @@ namespace Lexoria.Characters
 {
     /// <summary>
     /// Battle presentation of the hero, a companion, an enemy or a boss.
-    /// The root moves for lunges and shakes; the Body child bobs while idle,
-    /// so the two motions never fight.
+    /// The root moves for lunges and shakes. The sprite itself is animated by
+    /// <see cref="SpriteMotion"/> (breathing, sway, attack lean, hit squash),
+    /// so the character stands on the ground instead of floating.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
     [DisallowMultipleComponent]
@@ -19,6 +20,7 @@ namespace Lexoria.Characters
         [SerializeField] private Image _shadow;
         [SerializeField] private Image _aura;
         [SerializeField] private Text _sealsLabel;
+        [SerializeField] private SpriteMotion _motion;
 
         [Tooltip("True when the art faces right (attacks toward +X).")]
         [SerializeField] private bool _facesRight = true;
@@ -53,6 +55,12 @@ namespace Lexoria.Characters
                 _shadow.enabled = sprite != null;
             }
 
+            if (_motion != null)
+            {
+                _motion.FacesRight = _facesRight;
+                _motion.SetIdle(true);
+            }
+
             Rect.localScale = Vector3.one * Mathf.Max(0.1f, scale);
             Rect.anchoredPosition = _homePosition;
             if (_sealsLabel != null)
@@ -73,6 +81,12 @@ namespace Lexoria.Characters
 
         public void StartIdle()
         {
+            if (_motion != null)
+            {
+                _motion.SetIdle(true);
+                return;
+            }
+
             if (AnimationManager.Exists && _body != null)
             {
                 AnimationManager.Instance.StartIdle(_body);
@@ -81,6 +95,11 @@ namespace Lexoria.Characters
 
         public void StopIdle()
         {
+            if (_motion != null)
+            {
+                _motion.SetIdle(false);
+            }
+
             if (AnimationManager.Exists && _body != null)
             {
                 AnimationManager.Instance.StopIdle(_body);
@@ -94,11 +113,22 @@ namespace Lexoria.Characters
                 yield break;
             }
 
+            if (_motion != null)
+            {
+                _motion.PlayAttack();
+                yield return new WaitForSeconds(0.12f);
+            }
+
             yield return AnimationManager.Instance.Lunge(Rect, _facesRight ? Vector2.right : Vector2.left);
         }
 
         public IEnumerator PlayHit()
         {
+            if (_motion != null)
+            {
+                _motion.PlayHit();
+            }
+
             if (!AnimationManager.Exists)
             {
                 yield break;
@@ -110,6 +140,11 @@ namespace Lexoria.Characters
 
         public IEnumerator PlayBuff(Color color)
         {
+            if (_motion != null)
+            {
+                _motion.PlayCast();
+            }
+
             if (!AnimationManager.Exists)
             {
                 yield break;

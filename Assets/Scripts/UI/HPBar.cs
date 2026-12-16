@@ -26,6 +26,7 @@ namespace Lexoria.UI
         [SerializeField] private Sprite _heartEmpty;
         [SerializeField] private Image _fill;
         [SerializeField] private Image _trail;
+        [SerializeField] private Image _fillBack;
         [SerializeField] private Text _valueLabel;
         [SerializeField] private Text _nameLabel;
 
@@ -66,6 +67,11 @@ namespace Lexoria.UI
             if (_trail != null)
             {
                 _trail.gameObject.SetActive(!hearts);
+            }
+
+            if (_fillBack != null)
+            {
+                _fillBack.gameObject.SetActive(!hearts);
             }
         }
 
