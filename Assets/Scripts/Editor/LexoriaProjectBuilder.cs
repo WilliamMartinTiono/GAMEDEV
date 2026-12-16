@@ -23,7 +23,7 @@ namespace Lexoria.EditorTools
         /// Raise this whenever generated scenes or prefabs change, so a project
         /// that pulls new scripts rebuilds them automatically.
         /// </summary>
-        public const int LayoutVersion = 8;
+        public const int LayoutVersion = 10;
 
         private const string VersionFile = "Library/LexoriaLayoutVersion.txt";
 
@@ -55,10 +55,64 @@ namespace Lexoria.EditorTools
                 Debug.Log("[Lexoria] First open: building scenes, prefabs and data.");
                 Build(false);
             }
-            else if (ReadBuiltVersion() != LayoutVersion)
+            else if (ReadBuiltVersion() != LayoutVersion && ConfirmRebuild())
             {
                 Debug.Log($"[Lexoria] Scripts updated (layout v{LayoutVersion}): rebuilding scenes, prefabs and data.");
                 Build(false);
+            }
+        }
+
+        private const string AlwaysRebuildKey = "Lexoria.AlwaysRebuild";
+
+        /// <summary>
+        /// A rebuild regenerates the scenes and prefabs, so hand edits in them are replaced.
+        /// Ask first (Rebuild / Skip / Always), unless the team chose "Always" or Unity runs in batch mode.
+        /// </summary>
+        private static bool ConfirmRebuild()
+        {
+            if (Application.isBatchMode || EditorPrefs.GetBool(AlwaysRebuildKey, false))
+            {
+                return true;
+            }
+
+            int choice = EditorUtility.DisplayDialogComplex(
+                "Lexoria",
+                $"The scripts use a new scene layout (v{LayoutVersion}). Rebuild now?\n\n" +
+                "Rebuilding regenerates the scenes in Assets/Scenes, the prefabs and the data assets. " +
+                "Manual edits in those files are replaced. Choose Skip to keep them; you can rebuild later from Lexoria > Build Project.",
+                "Rebuild",
+                "Skip",
+                "Always rebuild");
+            if (choice == 2)
+            {
+                EditorPrefs.SetBool(AlwaysRebuildKey, true);
+            }
+
+            if (choice == 1)
+            {
+                Debug.Log("[Lexoria] Rebuild skipped. Use Lexoria > Build Project when ready.");
+            }
+
+            return choice != 1;
+        }
+
+        [MenuItem("Lexoria/Ask Before Rebuilding", priority = 42)]
+        private static void AskBeforeRebuilding()
+        {
+            EditorPrefs.SetBool(AlwaysRebuildKey, false);
+            Debug.Log("[Lexoria] Layout updates will ask before rebuilding scenes again.");
+        }
+
+        [MenuItem("Lexoria/Show Analytics Log", priority = 43)]
+        private static void ShowAnalyticsLog()
+        {
+            if (File.Exists(AnalyticsLog.FilePath))
+            {
+                EditorUtility.RevealInFinder(AnalyticsLog.FilePath);
+            }
+            else
+            {
+                EditorUtility.DisplayDialog("Lexoria", "No battles logged yet. The log is written to:\n" + AnalyticsLog.FilePath, "OK");
             }
         }
 

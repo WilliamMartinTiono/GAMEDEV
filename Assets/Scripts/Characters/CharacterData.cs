@@ -11,7 +11,13 @@ namespace Lexoria.Characters
         Dodge = 2,
         Heal = 3,
         Shield = 4,
-        Critical = 5
+        Critical = 5,
+
+        /// <summary>The word ignores the enemy's armour completely.</summary>
+        Pierce = 6,
+
+        /// <summary>Grants Ward: enemy damage is reduced by 20% for two turns.</summary>
+        Ward = 7
     }
 
     /// <summary>The hero (Lexi) or one of the five companions.</summary>

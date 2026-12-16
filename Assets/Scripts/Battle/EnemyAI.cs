@@ -31,6 +31,22 @@ namespace Lexoria.Battle
                     return Loc.Format("intent.lock", Amount);
                 case EnemyActionType.Haste:
                     return Loc.Format("intent.haste", Amount);
+                case EnemyActionType.Evade:
+                    return Loc.Get("intent.evade");
+                case EnemyActionType.DoubleStrike:
+                    return Loc.Format("intent.double", Amount);
+                case EnemyActionType.Weaken:
+                    return Loc.Format("intent.weaken", Duration);
+                case EnemyActionType.Scramble:
+                    return Loc.Get("intent.scramble");
+                case EnemyActionType.Burn:
+                    return Loc.Format("intent.burn", Amount);
+                case EnemyActionType.Erase:
+                    return Loc.Format("intent.erase", Amount);
+                case EnemyActionType.Darkness:
+                    return Loc.Get("intent.darkness");
+                case EnemyActionType.Chaos:
+                    return Loc.Format("intent.chaos", Amount);
                 default:
                     return Loc.Format("intent.attack", Amount);
             }
@@ -110,7 +126,7 @@ namespace Lexoria.Battle
                     continue;
                 }
 
-                if (action.Type == EnemyActionType.Guard && _lastType == EnemyActionType.Guard)
+                if (action.Type == _lastType && action.Type != EnemyActionType.Attack)
                 {
                     continue;
                 }
@@ -144,6 +160,9 @@ namespace Lexoria.Battle
             {
                 case EnemyActionType.Attack:
                 case EnemyActionType.Drain:
+                case EnemyActionType.DoubleStrike:
+                case EnemyActionType.Burn:
+                case EnemyActionType.Chaos:
                     intent.Amount = Mathf.Max(1, Mathf.RoundToInt(_data.Attack * action.Power));
                     break;
                 case EnemyActionType.HeavyAttack:

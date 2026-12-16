@@ -29,8 +29,8 @@ namespace Lexoria.EditorTools
         public const string FontPath = "Assets/Fonts/Marcellus-Regular.ttf";
         public const string WhitePath = "Assets/Art/UI/Generated/White.png";
         public const string GlowPath = "Assets/Art/Effects/Glow.png";
-        public const string PanelRoundPath = "Assets/Art/UI/Generated/PanelRound.png";
-        public const string PanelFramePath = "Assets/Art/UI/Generated/PanelFrame.png";
+        public const string PanelRoundPath = "Assets/Art/UI/Generated/PanelPixel.png";
+        public const string PanelFramePath = "Assets/Art/UI/Generated/FramePixel.png";
 
         private static Font _font;
 
@@ -52,10 +52,10 @@ namespace Lexoria.EditorTools
             }
         }
 
-        /// <summary>Rounded fantasy panel (falls back to Unity's built-in sprite before the first build).</summary>
+        /// <summary>Pixel-art panel with stepped corners and a bevel (falls back to Unity's built-in sprite before the first build).</summary>
         public static Sprite Panel => AssetDatabase.LoadAssetAtPath<Sprite>(PanelRoundPath) ?? AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
 
-        /// <summary>Gold ornamental ring for important panels and buttons.</summary>
+        /// <summary>Pixel-art ring for important panels and buttons, tinted gold.</summary>
         public static Sprite Frame => AssetDatabase.LoadAssetAtPath<Sprite>(PanelFramePath);
         public static Sprite Background => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
         public static Sprite Knob => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");

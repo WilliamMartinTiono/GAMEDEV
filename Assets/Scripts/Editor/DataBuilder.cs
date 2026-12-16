@@ -72,9 +72,14 @@ namespace Lexoria.EditorTools
             return $"Assets/Art/Enemies/{ChapterFolders[chapterIndex]}/{fileName}.png";
         }
 
+        /// <summary>
+        /// The chapter alphabet sheet: the pixel-art version (generated from the official
+        /// sheet, same layout and file name, under Art/Pixel/Tiles) when present, else the original.
+        /// </summary>
         public static string LetterSheet(int chapterIndex)
         {
-            return $"Assets/Art/Tiles/{ChapterFolders[chapterIndex]}/Huruf Alphabet C{chapterIndex + 1}.png";
+            string pixel = $"Assets/Art/Pixel/Tiles/Huruf Alphabet C{chapterIndex + 1}.png";
+            return System.IO.File.Exists(pixel) ? pixel : $"Assets/Art/Tiles/{ChapterFolders[chapterIndex]}/Huruf Alphabet C{chapterIndex + 1}.png";
         }
 
         public static void EnsureFolder(string path)
@@ -107,6 +112,7 @@ namespace Lexoria.EditorTools
             public int Armour;
             public WordCategory Weak;
             public int Seals;
+            public bool WeakAll;
             public int HeavyEvery;
             public float Scale = 1f;
             public EnemyActionData[] Actions;
@@ -117,42 +123,45 @@ namespace Lexoria.EditorTools
             return new EnemyActionData(type, weight, power, duration);
         }
 
+        // HP and damage are tuned by simulation: an average player (4.5-letter words) needs
+        // about 4-5 words per regular enemy in Chapter 1 rising to 8-9 in Chapter 5, and
+        // 9 to 18 words per boss (about 25 for Lord Oblivion). Abilities follow STORYLINE.txt.
         private static readonly EnemySpec[][] EnemyTable =
         {
             new[]
             {
-                new EnemySpec { File = "Corrupted Wolf", Name = "Corrupted Wolf", Hp = 60, Attack = 5, Actions = new[] { A(EnemyActionType.Attack, 70, 1f), A(EnemyActionType.HeavyAttack, 20, 1.6f) } },
-                new EnemySpec { File = "Thorn Crawler", Name = "Thorn Crawler", Hp = 80, Attack = 5, Actions = new[] { A(EnemyActionType.Attack, 55, 1f), A(EnemyActionType.Lock, 25, 2f, 2), A(EnemyActionType.Poison, 20, 2f, 3) } },
-                new EnemySpec { File = "Shadow Spider", Name = "Shadow Spider", Hp = 100, Attack = 6, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.Poison, 25, 2f, 3), A(EnemyActionType.Curse, 25, 2f) } },
-                new EnemySpec { File = "Shadow Wolf", Name = "Shadow Wolf", Boss = true, Hp = 300, Attack = 7, Armour = 1, Weak = WordCategory.ColorsNature, HeavyEvery = 4, Scale = 1f, Actions = new[] { A(EnemyActionType.Attack, 55, 1f), A(EnemyActionType.HeavyAttack, 10, 2f), A(EnemyActionType.Curse, 20, 2f), A(EnemyActionType.Guard, 15, 4f, 1) } }
+                new EnemySpec { File = "Corrupted Wolf", Name = "Corrupted Wolf", Hp = 110, Attack = 5, Actions = new[] { A(EnemyActionType.Attack, 70, 1f), A(EnemyActionType.HeavyAttack, 20, 1.6f) } },
+                new EnemySpec { File = "Thorn Crawler", Name = "Thorn Crawler", Hp = 130, Attack = 5, Actions = new[] { A(EnemyActionType.Attack, 55, 1f), A(EnemyActionType.Lock, 30, 2f, 2), A(EnemyActionType.HeavyAttack, 15, 1.5f) } },
+                new EnemySpec { File = "Shadow Spider", Name = "Shadow Spider", Hp = 150, Attack = 6, Actions = new[] { A(EnemyActionType.Attack, 55, 1f), A(EnemyActionType.Poison, 30, 2f, 3), A(EnemyActionType.Curse, 15, 2f) } },
+                new EnemySpec { File = "Shadow Wolf", Name = "Shadow Wolf", Boss = true, Hp = 330, Attack = 7, Armour = 1, Weak = WordCategory.Animals, HeavyEvery = 4, Scale = 1f, Actions = new[] { A(EnemyActionType.Attack, 55, 1f), A(EnemyActionType.Weaken, 20, 0f, 2), A(EnemyActionType.HeavyAttack, 10, 2f), A(EnemyActionType.Curse, 15, 2f) } }
             },
             new[]
             {
-                new EnemySpec { File = "Haunted Armor", Name = "Haunted Armor", Hp = 90, Attack = 6, Armour = 2, Actions = new[] { A(EnemyActionType.Attack, 65, 1f), A(EnemyActionType.Guard, 35, 4f, 1) } },
-                new EnemySpec { File = "Sand Phantom", Name = "Sand Phantom", Hp = 100, Attack = 6, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.Haste, 20, 10f), A(EnemyActionType.Curse, 20, 2f), A(EnemyActionType.Drain, 15, 0.9f) } },
-                new EnemySpec { File = "Cursed Knight", Name = "Cursed Knight", Hp = 120, Attack = 7, Armour = 1, Actions = new[] { A(EnemyActionType.Attack, 55, 1f), A(EnemyActionType.HeavyAttack, 25, 1.7f), A(EnemyActionType.Guard, 20, 4f, 1) } },
-                new EnemySpec { File = "The Lost Guardian", Name = "The Lost Guardian", Boss = true, Hp = 400, Attack = 8, Armour = 2, Weak = WordCategory.RPGThemes, HeavyEvery = 4, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.HeavyAttack, 10, 2f), A(EnemyActionType.Guard, 25, 5f, 1), A(EnemyActionType.Heal, 15, 0.08f) } }
+                new EnemySpec { File = "Haunted Armor", Name = "Haunted Armor", Hp = 150, Attack = 6, Armour = 2, Actions = new[] { A(EnemyActionType.Attack, 65, 1f), A(EnemyActionType.Guard, 35, 4f, 1) } },
+                new EnemySpec { File = "Sand Phantom", Name = "Sand Phantom", Hp = 160, Attack = 6, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.Evade, 30, 0f), A(EnemyActionType.Curse, 20, 2f) } },
+                new EnemySpec { File = "Cursed Knight", Name = "Cursed Knight", Hp = 180, Attack = 7, Armour = 1, Actions = new[] { A(EnemyActionType.Attack, 55, 1f), A(EnemyActionType.HeavyAttack, 25, 1.7f), A(EnemyActionType.Guard, 20, 4f, 1) } },
+                new EnemySpec { File = "The Lost Guardian", Name = "The Lost Guardian", Boss = true, Hp = 430, Attack = 8, Armour = 2, Weak = WordCategory.CountriesPlaces, HeavyEvery = 4, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.Guard, 30, 5f, 1), A(EnemyActionType.HeavyAttack, 10, 2f), A(EnemyActionType.Heal, 10, 0.08f) } }
             },
             new[]
             {
-                new EnemySpec { File = "Toxic Slime", Name = "Toxic Slime", Hp = 110, Attack = 6, Actions = new[] { A(EnemyActionType.Attack, 60, 1f), A(EnemyActionType.Poison, 40, 3f, 3) } },
-                new EnemySpec { File = "Rotten Mushroom", Name = "Rotten Mushroom", Hp = 120, Attack = 6, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.Poison, 25, 3f, 3), A(EnemyActionType.Lock, 20, 2f, 2), A(EnemyActionType.Heal, 10, 0.1f) } },
-                new EnemySpec { File = "Venom Snake", Name = "Venom Snake", Hp = 130, Attack = 7, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.Poison, 25, 3f, 2), A(EnemyActionType.HeavyAttack, 25, 1.6f) } },
-                new EnemySpec { File = "Poisonous Beast", Name = "Poisonous Beast", Boss = true, Hp = 500, Attack = 8, Armour = 2, Weak = WordCategory.FoodDrinks, HeavyEvery = 4, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.Poison, 20, 4f, 3), A(EnemyActionType.HeavyAttack, 10, 2f), A(EnemyActionType.Heal, 10, 0.06f), A(EnemyActionType.Curse, 15, 2f) } }
+                new EnemySpec { File = "Toxic Slime", Name = "Toxic Slime", Hp = 190, Attack = 6, Actions = new[] { A(EnemyActionType.Attack, 60, 1f), A(EnemyActionType.Poison, 40, 3f, 3) } },
+                new EnemySpec { File = "Venom Snake", Name = "Venom Snake", Hp = 200, Attack = 7, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.Poison, 30, 3f, 4), A(EnemyActionType.HeavyAttack, 20, 1.6f) } },
+                new EnemySpec { File = "Rotten Mushroom", Name = "Rotten Mushroom", Hp = 210, Attack = 7, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.Lock, 30, 3f, 2), A(EnemyActionType.Poison, 15, 3f, 3), A(EnemyActionType.Heal, 10, 0.1f) } },
+                new EnemySpec { File = "Poisonous Beast", Name = "Poisonous Beast", Boss = true, Hp = 520, Attack = 8, Armour = 2, Weak = WordCategory.FoodDrinks, HeavyEvery = 4, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.Poison, 25, 5f, 3), A(EnemyActionType.HeavyAttack, 10, 2f), A(EnemyActionType.Curse, 10, 2f), A(EnemyActionType.Heal, 10, 0.06f) } }
             },
             new[]
             {
-                new EnemySpec { File = "Flame Beast", Name = "Flame Beast", Hp = 140, Attack = 7, Actions = new[] { A(EnemyActionType.Attack, 65, 1f), A(EnemyActionType.HeavyAttack, 35, 1.7f) } },
-                new EnemySpec { File = "Frost Wraith", Name = "Frost Wraith", Hp = 140, Attack = 7, Armour = 2, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.Lock, 30, 3f, 2), A(EnemyActionType.Guard, 25, 5f, 1) } },
-                new EnemySpec { File = "Thunder Spirit", Name = "Thunder Spirit", Hp = 150, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.HeavyAttack, 20, 1.8f), A(EnemyActionType.Haste, 20, 8f), A(EnemyActionType.Drain, 15, 0.8f) } },
-                new EnemySpec { File = "Dark Elemental", Name = "Dark Elemental", Boss = true, Hp = 700, Attack = 9, Armour = 3, Weak = WordCategory.ColorsNature, HeavyEvery = 3, Actions = new[] { A(EnemyActionType.Attack, 40, 1f), A(EnemyActionType.HeavyAttack, 10, 2f), A(EnemyActionType.Curse, 20, 3f), A(EnemyActionType.Guard, 15, 6f, 1), A(EnemyActionType.Drain, 15, 0.9f) } }
+                new EnemySpec { File = "Flame Beast", Name = "Flame Beast", Hp = 230, Attack = 7, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.Burn, 35, 1.2f, 2), A(EnemyActionType.HeavyAttack, 15, 1.7f) } },
+                new EnemySpec { File = "Frost Wraith", Name = "Frost Wraith", Hp = 230, Attack = 7, Armour = 2, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.Lock, 30, 3f, 2), A(EnemyActionType.Guard, 25, 5f, 1) } },
+                new EnemySpec { File = "Thunder Spirit", Name = "Thunder Spirit", Hp = 240, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.DoubleStrike, 35, 0.65f), A(EnemyActionType.HeavyAttack, 20, 1.7f) } },
+                new EnemySpec { File = "Dark Elemental", Name = "Dark Elemental", Boss = true, Hp = 640, Attack = 9, Armour = 3, Weak = WordCategory.ColorsNature, HeavyEvery = 4, Actions = new[] { A(EnemyActionType.Attack, 40, 1f), A(EnemyActionType.Chaos, 25, 1.2f, 2), A(EnemyActionType.Guard, 15, 6f, 1), A(EnemyActionType.HeavyAttack, 10, 2f), A(EnemyActionType.Curse, 10, 3f) } }
             },
             new[]
             {
-                new EnemySpec { File = "Shadow Assassin", Name = "Shadow Assassin", Hp = 160, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.HeavyAttack, 20, 1.8f), A(EnemyActionType.Haste, 20, 10f), A(EnemyActionType.Poison, 15, 4f, 2) } },
-                new EnemySpec { File = "Bone Crusher", Name = "Bone Crusher", Hp = 180, Attack = 8, Armour = 3, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.HeavyAttack, 30, 1.9f), A(EnemyActionType.Guard, 20, 5f, 1) } },
-                new EnemySpec { File = "Dark Scholar", Name = "Dark Scholar", Hp = 170, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 40, 1f), A(EnemyActionType.Lock, 25, 3f, 2), A(EnemyActionType.Drain, 20, 0.9f), A(EnemyActionType.Curse, 15, 3f) } },
-                new EnemySpec { File = "LORD OBLIVION", Name = "Lord Oblivion", Boss = true, Hp = 1000, Attack = 9, Armour = 3, Weak = WordCategory.Grammar, Seals = 5, HeavyEvery = 3, Scale = 1.1f, Actions = new[] { A(EnemyActionType.Attack, 35, 1f), A(EnemyActionType.HeavyAttack, 10, 2.2f), A(EnemyActionType.Curse, 15, 4f), A(EnemyActionType.Drain, 15, 1f), A(EnemyActionType.Poison, 15, 5f, 3), A(EnemyActionType.Guard, 10, 6f, 1) } }
+                new EnemySpec { File = "Shadow Assassin", Name = "Shadow Assassin", Hp = 260, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.Haste, 30, 10f), A(EnemyActionType.HeavyAttack, 15, 1.8f), A(EnemyActionType.Poison, 10, 4f, 2) } },
+                new EnemySpec { File = "Bone Crusher", Name = "Bone Crusher", Hp = 290, Attack = 9, Armour = 3, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.HeavyAttack, 35, 1.9f), A(EnemyActionType.Guard, 15, 5f, 1) } },
+                new EnemySpec { File = "Dark Scholar", Name = "Dark Scholar", Hp = 270, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 40, 1f), A(EnemyActionType.Scramble, 20, 0f), A(EnemyActionType.Lock, 25, 3f, 2), A(EnemyActionType.Drain, 15, 0.9f) } },
+                new EnemySpec { File = "LORD OBLIVION", Name = "Lord Oblivion", Boss = true, Hp = 1000, Attack = 9, Armour = 2, WeakAll = true, Seals = 5, HeavyEvery = 4, Scale = 1.1f, Actions = new[] { A(EnemyActionType.Attack, 35, 1f), A(EnemyActionType.Erase, 20, 3f), A(EnemyActionType.Drain, 15, 1.1f), A(EnemyActionType.Darkness, 10, 60f, 1), A(EnemyActionType.HeavyAttack, 10, 2.2f), A(EnemyActionType.Guard, 10, 6f, 1) } }
             }
         };
 
@@ -179,7 +188,7 @@ namespace Lexoria.EditorTools
             amber.EditorSetup("Amber Gem", "A letter set in amber. Words using it deal +25% damage.", ItemEffect.DamageBonus, 0.25f, new Color(1f, 0.75f, 0.3f, 1f));
             Save(soup, amber);
 
-            SkillData wildRoar = Skill("Skill_WildRoar", "skill.wildroar", SkillEffect.WildRoar, 4, 1, 1f, 0, amber, new Color(1f, 0.7f, 0.25f, 0.9f));
+            SkillData wildRoar = Skill("Skill_WildRoar", "skill.wildroar", SkillEffect.WildRoar, 4, 1, 2f, 0, amber, new Color(1f, 0.7f, 0.25f, 0.9f));
             SkillData shiftCompass = Skill("Skill_ShiftCompass", "skill.shiftcompass", SkillEffect.ShiftCompass, 3, 0, 3f, 0, null, new Color(0.4f, 0.8f, 1f, 0.9f));
             SkillData heartyFeast = Skill("Skill_HeartyFeast", "skill.heartyfeast", SkillEffect.HeartyFeast, 5, 2, 0.25f, 0, soup, new Color(0.5f, 1f, 0.5f, 0.9f));
             SkillData prismCleanse = Skill("Skill_PrismCleanse", "skill.prismcleanse", SkillEffect.PrismCleanse, 4, 1, 1f, 0, null, new Color(0.95f, 0.6f, 1f, 0.9f));
@@ -191,8 +200,8 @@ namespace Lexoria.EditorTools
                 Character("Character_Fang", "Fang", "Fang", false, 100, WordCategory.Animals, GuardianBonus.Pounce, 0.25f, wildRoar, new Color(0.95f, 0.6f, 0.2f, 1f)),
                 Character("Character_Atlas", "Atlas", "Atlas", false, 100, WordCategory.CountriesPlaces, GuardianBonus.Dodge, 0f, shiftCompass, new Color(0.35f, 0.65f, 0.95f, 1f)),
                 Character("Character_Bram", "Bram", "Bram", false, 100, WordCategory.FoodDrinks, GuardianBonus.Heal, 6f, heartyFeast, new Color(0.55f, 0.85f, 0.4f, 1f)),
-                Character("Character_Iris", "Iris", "Iris", false, 100, WordCategory.ColorsNature, GuardianBonus.Shield, 8f, prismCleanse, new Color(0.85f, 0.55f, 0.95f, 1f)),
-                Character("Character_DrMarrow", "Dr. Marrow", "Dr. Marrow", false, 100, WordCategory.BodyParts, GuardianBonus.Critical, 0f, pressurePoint, new Color(0.9f, 0.9f, 0.9f, 1f))
+                Character("Character_Iris", "Iris", "Iris", false, 100, WordCategory.ColorsNature, GuardianBonus.Ward, 0f, prismCleanse, new Color(0.85f, 0.55f, 0.95f, 1f)),
+                Character("Character_DrMarrow", "Dr. Marrow", "Dr. Marrow", false, 100, WordCategory.BodyParts, GuardianBonus.Pierce, 0f, pressurePoint, new Color(0.9f, 0.9f, 0.9f, 1f))
             };
 
             var chapters = new List<ChapterData>();
@@ -271,6 +280,7 @@ namespace Lexoria.EditorTools
 
                 EnemyData enemy = Asset<EnemyData>($"{ProjectPaths.Enemies}/Enemy_C{number}_{spec.File.Replace(" ", string.Empty)}.asset");
                 enemy.EditorSetup(spec.Name, sprite, spec.Boss, spec.Hp, spec.Attack, spec.Armour, spec.Weak, spec.Seals, spec.HeavyEvery, spec.Actions.ToList(), spec.Scale);
+                enemy.EditorSetWeakToEveryCategory(spec.WeakAll);
                 Save(enemy);
 
                 BattleData battle = Asset<BattleData>($"{ProjectPaths.Battles}/Battle_C{number}_{b + 1}.asset");
@@ -294,6 +304,7 @@ namespace Lexoria.EditorTools
             Sprite background = ProjectPaths.ChapterBackground(index);
             ChapterData chapter = Asset<ChapterData>($"{ProjectPaths.Chapters}/Chapter_{number}.asset");
             chapter.EditorSetup(number, "chapter." + number, background, letterSprites, battles, 0.2f, ChapterAccents[index]);
+            chapter.EditorSetAmbience(AudioAssets.Ambience(index));
             Save(chapter);
             return chapter;
         }

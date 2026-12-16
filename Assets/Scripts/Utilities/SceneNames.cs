@@ -10,6 +10,8 @@ namespace Lexoria.Utilities
         public const string Victory = "Victory";
         public const string GameOver = "GameOver";
         public const string Settings = "Settings";
+        public const string Dictionary = "Dictionary";
+        public const string Credits = "Credits";
 
         public static readonly string[] All =
         {
@@ -19,7 +21,9 @@ namespace Lexoria.Utilities
             Battle,
             Victory,
             GameOver,
-            Settings
+            Settings,
+            Dictionary,
+            Credits
         };
     }
 

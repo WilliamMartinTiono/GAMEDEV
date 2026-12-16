@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace Lexoria.EditorTools
 {
     /// <summary>
-    /// Builds the seven scenes. Each scene has a camera and one canvas; the
+    /// Builds the nine scenes. Each scene has a camera and one canvas; the
     /// persistent Managers (with the EventSystem) are spawned at runtime.
     /// </summary>
     internal static class SceneBuilder
@@ -33,6 +33,8 @@ namespace Lexoria.EditorTools
             BuildBattle();
             BuildVictory();
             BuildGameOver();
+            BuildDictionary();
+            BuildCredits();
         }
 
         // ---------------- Common ----------------
@@ -180,15 +182,25 @@ namespace Lexoria.EditorTools
             Text subtitle = EditorUI.LocLabel("Subtitle", titleBlock, "menu.subtitle", 52, Palette.Parchment, TextAnchor.MiddleCenter, FontStyle.Bold);
             subtitle.rectTransform.Center(new Vector2(0f, -85f), new Vector2(900f, 70f));
 
-            Button play = EditorUI.Button("Play", canvas, "menu.play", new Vector2(330f, -90f), new Vector2(480f, 100f), true);
-            Button settings = EditorUI.Button("Settings", canvas, "menu.settings", new Vector2(330f, -215f), new Vector2(480f, 90f), false);
-            Button quit = EditorUI.Button("Quit", canvas, "menu.quit", new Vector2(330f, -330f), new Vector2(480f, 90f), false);
+            Text level = EditorUI.Label("Level", canvas, string.Empty, 26, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            level.rectTransform.Center(new Vector2(330f, 95f), new Vector2(700f, 40f));
+            Button continueRun = EditorUI.Button("Continue", canvas, null, new Vector2(330f, 30f), new Vector2(480f, 90f), true, out Text continueLabel);
+            Button play = EditorUI.Button("Play", canvas, "menu.play", new Vector2(330f, -72f), new Vector2(480f, 90f), true);
+            Button dictionary = EditorUI.Button("Dictionary", canvas, "menu.dictionary", new Vector2(330f, -170f), new Vector2(480f, 82f), false);
+            Button settings = EditorUI.Button("Settings", canvas, "menu.settings", new Vector2(330f, -262f), new Vector2(480f, 82f), false);
+            Button credits = EditorUI.Button("Credits", canvas, "menu.credits", new Vector2(210f, -354f), new Vector2(236f, 78f), false);
+            Button quit = EditorUI.Button("Quit", canvas, "menu.quit", new Vector2(450f, -354f), new Vector2(236f, 78f), false);
 
             Text version = EditorUI.Label("Version", canvas, "v1.0", 22, new Color(1f, 1f, 1f, 0.6f), TextAnchor.LowerRight);
             version.rectTransform.Place(new Vector2(1f, 0f), new Vector2(-170f, 30f), new Vector2(300f, 40f));
 
             var screen = new GameObject("MainMenuScreen").AddComponent<MainMenuScreen>();
             EditorUI.Wire(screen, "_playButton", play);
+            EditorUI.Wire(screen, "_continueButton", continueRun);
+            EditorUI.Wire(screen, "_continueLabel", continueLabel);
+            EditorUI.Wire(screen, "_dictionaryButton", dictionary);
+            EditorUI.Wire(screen, "_creditsButton", credits);
+            EditorUI.Wire(screen, "_levelLabel", level);
             EditorUI.Wire(screen, "_settingsButton", settings);
             EditorUI.Wire(screen, "_quitButton", quit);
             EditorUI.Wire(screen, "_heroBody", heroBody);
@@ -216,8 +228,12 @@ namespace Lexoria.EditorTools
             Button back = EditorUI.Button("Back", canvas, "common.back", Vector2.zero, new Vector2(280f, 84f), false);
             ((RectTransform)back.transform).Place(new Vector2(0f, 0f), new Vector2(190f, 70f), new Vector2(280f, 84f));
 
+            Text pages = EditorUI.Label("BookPages", canvas, string.Empty, 32, Palette.TealLight, TextAnchor.MiddleCenter, FontStyle.Bold);
+            pages.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(900f, 50f));
+
             var screen = new GameObject("ChapterSelectScreen").AddComponent<ChapterSelectScreen>();
             EditorUI.WireArray(screen, "_cards", cards);
+            EditorUI.Wire(screen, "_pagesLabel", pages);
             EditorUI.Wire(screen, "_backButton", back);
             SaveScene(SceneNames.ChapterSelect);
         }
@@ -272,29 +288,36 @@ namespace Lexoria.EditorTools
             RectTransform canvas = NewScene(SceneNames.Settings, Color.black);
             EditorUI.Background(canvas, Background(2), 1.02f);
             Dim(canvas, 0.6f);
-            Image panel = FramedPanel("Panel", canvas, new Vector2(0f, -20f), new Vector2(1000f, 760f));
+            Image panel = FramedPanel("Panel", canvas, new Vector2(0f, -10f), new Vector2(1500f, 900f));
             Text title = EditorUI.LocLabel("Title", panel.transform, "settings.title", 68, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            title.rectTransform.Center(new Vector2(0f, 300f), new Vector2(900f, 90f));
+            title.rectTransform.Center(new Vector2(0f, 375f), new Vector2(900f, 90f));
 
-            Text musicLabel = EditorUI.LocLabel("MusicLabel", panel.transform, "settings.music", 36, Palette.Parchment, TextAnchor.MiddleLeft);
-            musicLabel.rectTransform.Center(new Vector2(-250f, 170f), new Vector2(380f, 60f));
-            Slider music = EditorUI.Slider("MusicSlider", panel.transform, new Vector2(120f, 170f), new Vector2(420f, 40f));
-            Text musicValue = EditorUI.Label("MusicValue", panel.transform, "70%", 32, Palette.Gold, TextAnchor.MiddleLeft);
-            musicValue.rectTransform.Center(new Vector2(400f, 170f), new Vector2(120f, 50f));
+            // Left column: audio, language, Relaxed Mode.
+            const float leftLabel = -580f;
+            SettingLabel(panel.transform, "MusicLabel", "settings.music", new Vector2(leftLabel, 240f));
+            Slider music = EditorUI.Slider("MusicSlider", panel.transform, new Vector2(-270f, 240f), new Vector2(300f, 40f));
+            Text musicValue = EditorUI.Label("MusicValue", panel.transform, "70%", 30, Palette.Gold, TextAnchor.MiddleLeft);
+            musicValue.rectTransform.Center(new Vector2(-60f, 240f), new Vector2(100f, 50f));
 
-            Text sfxLabel = EditorUI.LocLabel("SfxLabel", panel.transform, "settings.sfx", 36, Palette.Parchment, TextAnchor.MiddleLeft);
-            sfxLabel.rectTransform.Center(new Vector2(-250f, 70f), new Vector2(380f, 60f));
-            Slider sfx = EditorUI.Slider("SfxSlider", panel.transform, new Vector2(120f, 70f), new Vector2(420f, 40f));
-            Text sfxValue = EditorUI.Label("SfxValue", panel.transform, "80%", 32, Palette.Gold, TextAnchor.MiddleLeft);
-            sfxValue.rectTransform.Center(new Vector2(400f, 70f), new Vector2(120f, 50f));
+            SettingLabel(panel.transform, "SfxLabel", "settings.sfx", new Vector2(leftLabel, 130f));
+            Slider sfx = EditorUI.Slider("SfxSlider", panel.transform, new Vector2(-270f, 130f), new Vector2(300f, 40f));
+            Text sfxValue = EditorUI.Label("SfxValue", panel.transform, "80%", 30, Palette.Gold, TextAnchor.MiddleLeft);
+            sfxValue.rectTransform.Center(new Vector2(-60f, 130f), new Vector2(100f, 50f));
 
-            Text languageLabel = EditorUI.LocLabel("LanguageLabel", panel.transform, "settings.language", 36, Palette.Parchment, TextAnchor.MiddleLeft);
-            languageLabel.rectTransform.Center(new Vector2(-250f, -40f), new Vector2(380f, 60f));
-            Button language = EditorUI.Button("LanguageButton", panel.transform, null, new Vector2(170f, -40f), new Vector2(480f, 80f), false, out Text languageValue);
+            Button language = SettingButton(panel.transform, "Language", "settings.language", new Vector2(leftLabel, 20f), out Text languageValue);
+            Button relaxed = SettingButton(panel.transform, "Relaxed", "settings.relaxed", new Vector2(leftLabel, -90f), out Text relaxedValue);
 
-            Button reset = EditorUI.Button("ResetProgress", panel.transform, "settings.reset", new Vector2(0f, -160f), new Vector2(480f, 80f), false);
+            // Right column: story text and display.
+            const float rightLabel = 170f;
+            Button textSize = SettingButton(panel.transform, "TextSize", "settings.textsize", new Vector2(rightLabel, 240f), out Text textSizeValue);
+            Button textSpeed = SettingButton(panel.transform, "TextSpeed", "settings.textspeed", new Vector2(rightLabel, 130f), out Text textSpeedValue);
+            Button fullscreen = SettingButton(panel.transform, "Fullscreen", "settings.fullscreen", new Vector2(rightLabel, 20f), out Text fullscreenValue);
+            Button resolution = SettingButton(panel.transform, "Resolution", "settings.resolution", new Vector2(rightLabel, -90f), out Text resolutionValue);
+            Button vsync = SettingButton(panel.transform, "VSync", "settings.vsync", new Vector2(rightLabel, -200f), out Text vsyncValue);
+
+            Button reset = EditorUI.Button("ResetProgress", panel.transform, "settings.reset", new Vector2(-270f, -340f), new Vector2(440f, 84f), false);
             reset.GetComponent<Image>().color = Palette.SealRed;
-            Button back = EditorUI.Button("Back", panel.transform, "common.back", new Vector2(0f, -280f), new Vector2(480f, 90f), true);
+            Button back = EditorUI.Button("Back", panel.transform, "common.back", new Vector2(270f, -340f), new Vector2(440f, 90f), true);
 
             var screen = new GameObject("SettingsScreen").AddComponent<SettingsScreen>();
             EditorUI.Wire(screen, "_musicSlider", music);
@@ -303,9 +326,37 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(screen, "_sfxValue", sfxValue);
             EditorUI.Wire(screen, "_languageButton", language);
             EditorUI.Wire(screen, "_languageValue", languageValue);
+            EditorUI.Wire(screen, "_relaxedButton", relaxed);
+            EditorUI.Wire(screen, "_relaxedValue", relaxedValue);
+            EditorUI.Wire(screen, "_textSizeButton", textSize);
+            EditorUI.Wire(screen, "_textSizeValue", textSizeValue);
+            EditorUI.Wire(screen, "_textSpeedButton", textSpeed);
+            EditorUI.Wire(screen, "_textSpeedValue", textSpeedValue);
+            EditorUI.Wire(screen, "_fullscreenButton", fullscreen);
+            EditorUI.Wire(screen, "_fullscreenValue", fullscreenValue);
+            EditorUI.Wire(screen, "_resolutionButton", resolution);
+            EditorUI.Wire(screen, "_resolutionValue", resolutionValue);
+            EditorUI.Wire(screen, "_vsyncButton", vsync);
+            EditorUI.Wire(screen, "_vsyncValue", vsyncValue);
             EditorUI.Wire(screen, "_resetButton", reset);
             EditorUI.Wire(screen, "_backButton", back);
             SaveScene(SceneNames.Settings);
+        }
+
+        private static Text SettingLabel(Transform parent, string name, string key, Vector2 position)
+        {
+            Text label = EditorUI.LocLabel(name, parent, key, 32, Palette.Parchment, TextAnchor.MiddleLeft);
+            label.rectTransform.Center(position, new Vector2(280f, 56f));
+            return label;
+        }
+
+        /// <summary>A settings row: label on the left, a button showing the current value on the right.</summary>
+        private static Button SettingButton(Transform parent, string name, string key, Vector2 labelPosition, out Text value)
+        {
+            SettingLabel(parent, name + "Label", key, labelPosition);
+            Button button = EditorUI.Button(name + "Button", parent, null, labelPosition + new Vector2(340f, 0f), new Vector2(340f, 74f), false, out value);
+            value.fontSize = 28;
+            return button;
         }
 
         // ---------------- Battle ----------------
@@ -387,7 +438,7 @@ namespace Lexoria.EditorTools
             Text enemyStatus = EditorUI.Label("EnemyStatus", hudRoot, string.Empty, 22, Palette.TealLight);
             enemyStatus.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-330f, -318f), new Vector2(420f, 34f));
             Text combo = EditorUI.Label("Combo", hudRoot, string.Empty, 44, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            combo.rectTransform.Place(new Vector2(1f, 0f), new Vector2(-330f, 110f), new Vector2(420f, 60f));
+            combo.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-330f, -200f), new Vector2(420f, 56f));
 
             Text heroStatus = EditorUI.Label("HeroStatus", hudRoot, string.Empty, 22, Palette.TealLight);
             heroStatus.rectTransform.Place(new Vector2(0f, 1f), new Vector2(330f, -228f), new Vector2(440f, 34f));
@@ -411,6 +462,15 @@ namespace Lexoria.EditorTools
             Button attack = EditorUI.Button("AttackButton", hudRoot, "battle.attack", new Vector2(0f, -418f), new Vector2(280f, 84f), true, out Text attackLabel);
             attackLabel.fontSize = 40;
             Button clear = EditorUI.Button("ClearButton", hudRoot, "battle.clear", new Vector2(270f, -418f), new Vector2(220f, 76f), false);
+            Button hint = EditorUI.Button("HintButton", hudRoot, null, Vector2.zero, new Vector2(200f, 68f), false, out Text hintLabel);
+            ((RectTransform)hint.transform).Place(new Vector2(1f, 0f), new Vector2(-440f, 165f), new Vector2(200f, 68f));
+            hintLabel.fontSize = 28;
+            hintLabel.text = Loc.Get("battle.hint");
+            Button potion = EditorUI.Button("PotionButton", hudRoot, null, Vector2.zero, new Vector2(200f, 68f), false, out Text potionLabel);
+            ((RectTransform)potion.transform).Place(new Vector2(1f, 0f), new Vector2(-220f, 165f), new Vector2(200f, 68f));
+            potionLabel.fontSize = 26;
+            potionLabel.text = Loc.Format("battle.potion", 0, 3);
+            potion.GetComponent<Image>().color = new Color(0.2f, 0.42f, 0.3f, 1f);
             Text keyHint = EditorUI.LocLabel("KeyHint", hudRoot, "battle.keys", 20, new Color(Palette.Parchment.r, Palette.Parchment.g, Palette.Parchment.b, 0.8f));
             keyHint.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 62f), new Vector2(1000f, 26f));
 
@@ -517,6 +577,10 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(battle, "_attackButton", attack);
             EditorUI.Wire(battle, "_scrambleButton", scramble);
             EditorUI.Wire(battle, "_clearButton", clear);
+            EditorUI.Wire(battle, "_hintButton", hint);
+            EditorUI.Wire(battle, "_hintLabel", hintLabel);
+            EditorUI.Wire(battle, "_potionButton", potion);
+            EditorUI.Wire(battle, "_potionLabel", potionLabel);
             EditorUI.Wire(battle, "_hud", hud);
             EditorUI.WireArray(battle, "_skillButtons", skills);
             EditorUI.Wire(battle, "_pauseMenu", pauseMenu);
@@ -599,10 +663,10 @@ namespace Lexoria.EditorTools
             Text subtitle = EditorUI.Label("Subtitle", panel.transform, string.Empty, 34, Palette.Parchment);
             subtitle.rectTransform.Center(new Vector2(0f, 190f), new Vector2(840f, 50f));
             Text stats = EditorUI.Label("Stats", panel.transform, string.Empty, 32, Palette.Parchment);
-            stats.rectTransform.Center(new Vector2(0f, 40f), new Vector2(800f, 220f));
+            stats.rectTransform.Center(new Vector2(0f, 50f), new Vector2(800f, 200f));
             stats.lineSpacing = 1.15f;
-            Text reward = EditorUI.Label("Reward", panel.transform, string.Empty, 32, Palette.TealLight, TextAnchor.MiddleCenter, FontStyle.Bold);
-            reward.rectTransform.Center(new Vector2(0f, -130f), new Vector2(840f, 80f));
+            Text reward = EditorUI.Label("Reward", panel.transform, string.Empty, 27, Palette.TealLight, TextAnchor.MiddleCenter, FontStyle.Bold);
+            reward.rectTransform.Center(new Vector2(0f, -140f), new Vector2(840f, 120f));
             Button next = EditorUI.Button("Continue", panel.transform, null, new Vector2(170f, -270f), new Vector2(380f, 96f), true, out Text nextLabel);
             Button menu = EditorUI.Button("MainMenu", panel.transform, "common.mainmenu", new Vector2(-220f, -270f), new Vector2(320f, 96f), false);
 
@@ -647,7 +711,11 @@ namespace Lexoria.EditorTools
             Button chapters = EditorUI.Button("ChapterSelect", canvas, "victory.chapters", new Vector2(-250f, -300f), new Vector2(400f, 86f), false);
             Button menu = EditorUI.Button("MainMenu", canvas, "common.mainmenu", new Vector2(250f, -300f), new Vector2(400f, 86f), false);
 
+            Text tip = EditorUI.Label("Tip", canvas, string.Empty, 28, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Italic);
+            tip.rectTransform.Center(new Vector2(0f, -410f), new Vector2(1500f, 80f));
+
             var screen = new GameObject("GameOverScreen").AddComponent<GameOverScreen>();
+            EditorUI.Wire(screen, "_tipLabel", tip);
             EditorUI.Wire(screen, "_statsLabel", stats);
             EditorUI.Wire(screen, "_heroImage", hero);
             EditorUI.Wire(screen, "_enemyImage", enemy);
@@ -655,6 +723,110 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(screen, "_chaptersButton", chapters);
             EditorUI.Wire(screen, "_menuButton", menu);
             SaveScene(SceneNames.GameOver);
+        }
+    
+        // ---------------- Dictionary ----------------
+
+        private static void BuildDictionary()
+        {
+            RectTransform canvas = NewScene(SceneNames.Dictionary, Color.black);
+            EditorUI.Background(canvas, Background(2), 1.02f);
+            Dim(canvas, 0.65f);
+            Text title = EditorUI.LocLabel("Title", canvas, "dictionary.title", 72, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.rectTransform.Center(new Vector2(0f, 455f), new Vector2(1400f, 100f));
+            Text count = EditorUI.Label("Count", canvas, string.Empty, 30, Palette.TealLight, TextAnchor.MiddleCenter, FontStyle.Bold);
+            count.rectTransform.Center(new Vector2(0f, 385f), new Vector2(1200f, 44f));
+
+            // Words, a page at a time.
+            Image wordsPanel = FramedPanel("WordsPanel", canvas, new Vector2(-400f, -20f), new Vector2(980f, 700f));
+            Text words = EditorUI.Label("Words", wordsPanel.transform, string.Empty, 28, Palette.Parchment, TextAnchor.UpperLeft);
+            words.rectTransform.Stretch();
+            words.rectTransform.offsetMin = new Vector2(40f, 90f);
+            words.rectTransform.offsetMax = new Vector2(-40f, -36f);
+            words.supportRichText = true;
+            words.horizontalOverflow = HorizontalWrapMode.Wrap;
+            words.verticalOverflow = VerticalWrapMode.Truncate;
+            words.lineSpacing = 1.05f;
+            Button prev = EditorUI.Button("Prev", wordsPanel.transform, "dictionary.prev", new Vector2(-200f, -300f), new Vector2(110f, 70f), false);
+            Text page = EditorUI.Label("Page", wordsPanel.transform, "1/1", 28, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            page.rectTransform.Center(new Vector2(0f, -300f), new Vector2(260f, 50f));
+            Button next = EditorUI.Button("Next", wordsPanel.transform, "dictionary.next", new Vector2(200f, -300f), new Vector2(110f, 70f), false);
+
+            // Achievements.
+            Image achievementsPanel = FramedPanel("AchievementsPanel", canvas, new Vector2(530f, -20f), new Vector2(780f, 700f));
+            Text achievementsTitle = EditorUI.Label("AchievementsTitle", achievementsPanel.transform, string.Empty, 34, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            achievementsTitle.rectTransform.Center(new Vector2(0f, 300f), new Vector2(700f, 50f));
+            Text achievements = EditorUI.Label("Achievements", achievementsPanel.transform, string.Empty, 22, Palette.Parchment, TextAnchor.UpperLeft);
+            achievements.rectTransform.Stretch();
+            achievements.rectTransform.offsetMin = new Vector2(32f, 30f);
+            achievements.rectTransform.offsetMax = new Vector2(-32f, -90f);
+            achievements.supportRichText = true;
+            achievements.horizontalOverflow = HorizontalWrapMode.Wrap;
+            achievements.verticalOverflow = VerticalWrapMode.Truncate;
+            achievements.lineSpacing = 1.05f;
+
+            Button back = EditorUI.Button("Back", canvas, "common.back", Vector2.zero, new Vector2(280f, 84f), true);
+            ((RectTransform)back.transform).Place(new Vector2(0.5f, 0f), new Vector2(0f, 58f), new Vector2(280f, 84f));
+
+            var screen = new GameObject("DictionaryScreen").AddComponent<DictionaryScreen>();
+            EditorUI.Wire(screen, "_countLabel", count);
+            EditorUI.Wire(screen, "_wordsLabel", words);
+            EditorUI.Wire(screen, "_pageLabel", page);
+            EditorUI.Wire(screen, "_prevButton", prev);
+            EditorUI.Wire(screen, "_nextButton", next);
+            EditorUI.Wire(screen, "_achievementsTitle", achievementsTitle);
+            EditorUI.Wire(screen, "_achievementsLabel", achievements);
+            EditorUI.Wire(screen, "_backButton", back);
+            SaveScene(SceneNames.Dictionary);
+        }
+
+        // ---------------- Credits / ending ----------------
+
+        private static void BuildCredits()
+        {
+            RectTransform canvas = NewScene(SceneNames.Credits, Color.black);
+            EditorUI.Background(canvas, Background(4), 1.02f);
+            Dim(canvas, 0.6f);
+            Image glow = EditorUI.Image("Glow", canvas, UiAssets.Glow, new Color(1f, 0.85f, 0.4f, 0.25f));
+            glow.rectTransform.Center(new Vector2(0f, 120f), new Vector2(1800f, 700f));
+
+            RectTransform scroll = EditorUI.Rect("Content", canvas).Stretch();
+            Text title = Title(scroll, "Book Complete!", new Vector2(0f, 430f), 96);
+            Text subtitle = EditorUI.Label("Subtitle", scroll, string.Empty, 32, Palette.Parchment);
+            subtitle.rectTransform.Center(new Vector2(0f, 340f), new Vector2(1500f, 50f));
+
+            var images = new Object[5];
+            var labels = new Object[5];
+            for (int i = 0; i < 5; i++)
+            {
+                Vector2 position = new Vector2(-640f + 320f * i, 110f);
+                Image page = FramedPanel("Page" + (i + 1), scroll, position, new Vector2(280f, 360f));
+                Image paper = EditorUI.Panel("Paper", page.transform, new Color(0.93f, 0.86f, 0.7f, 0.18f));
+                paper.rectTransform.Stretch(10f);
+                Image boss = EditorUI.Picture("Boss", page.transform, null);
+                boss.rectTransform.Center(new Vector2(0f, 40f), new Vector2(240f, 240f));
+                Text label = EditorUI.Label("Label", page.transform, string.Empty, 24, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                label.rectTransform.Center(new Vector2(0f, -130f), new Vector2(260f, 70f));
+                images[i] = boss;
+                labels[i] = label;
+            }
+
+            Text team = EditorUI.Label("Team", scroll, string.Empty, 30, Palette.Parchment);
+            team.rectTransform.Center(new Vector2(0f, -280f), new Vector2(1200f, 330f));
+            team.lineSpacing = 1.1f;
+
+            Button back = EditorUI.Button("Back", canvas, "common.mainmenu", Vector2.zero, new Vector2(320f, 84f), true);
+            ((RectTransform)back.transform).Place(new Vector2(1f, 0f), new Vector2(-200f, 70f), new Vector2(320f, 84f));
+
+            var screen = new GameObject("CreditsScreen").AddComponent<CreditsScreen>();
+            EditorUI.Wire(screen, "_titleLabel", title);
+            EditorUI.Wire(screen, "_subtitleLabel", subtitle);
+            EditorUI.WireArray(screen, "_pageImages", images);
+            EditorUI.WireArray(screen, "_pageLabels", labels);
+            EditorUI.Wire(screen, "_teamLabel", team);
+            EditorUI.Wire(screen, "_scroll", scroll);
+            EditorUI.Wire(screen, "_backButton", back);
+            SaveScene(SceneNames.Credits);
         }
     }
 }

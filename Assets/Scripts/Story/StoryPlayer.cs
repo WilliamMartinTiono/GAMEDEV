@@ -35,8 +35,11 @@ namespace Lexoria.Story
 
         public bool IsPlaying { get; private set; }
 
+        private int _baseFontSize;
+
         private void Awake()
         {
+            _baseFontSize = _bodyLabel != null ? _bodyLabel.fontSize : 0;
             if (_skipButton != null)
             {
                 _skipButton.onClick.AddListener(() => _skip = true);
@@ -55,6 +58,7 @@ namespace Lexoria.Story
 
             IsPlaying = true;
             _skip = false;
+            ApplySettings();
             SetPortrait(_leftPortrait, null);
             SetPortrait(_rightPortrait, null);
             yield return Fade(1f, 0.25f);
@@ -84,6 +88,22 @@ namespace Lexoria.Story
             yield return Fade(0f, 0.2f);
             Hide();
             IsPlaying = false;
+        }
+
+        /// <summary>Text size and typewriter speed from Settings (accessibility).</summary>
+        private void ApplySettings()
+        {
+            if (!SaveManager.Exists)
+            {
+                return;
+            }
+
+            Save.SettingsData settings = SaveManager.Instance.Data.Settings;
+            _charactersPerSecond = settings.CharactersPerSecond;
+            if (_bodyLabel != null && _baseFontSize > 0)
+            {
+                _bodyLabel.fontSize = Mathf.RoundToInt(_baseFontSize * settings.TextScale);
+            }
         }
 
         private void ShowSpeaker(StoryLine line, Func<string, Sprite> portraitFor)
@@ -156,7 +176,7 @@ namespace Lexoria.Story
             _advance = false;
             float shown = 0f;
             int last = -1;
-            while (shown < text.Length && !_skip)
+            while (shown < text.Length && !_skip && _charactersPerSecond > 0f)
             {
                 if (_advance)
                 {
@@ -171,7 +191,7 @@ namespace Lexoria.Story
                     _bodyLabel.text = text.Substring(0, count);
                     if (count % 3 == 0 && AudioManager.Exists)
                     {
-                        AudioManager.Instance.PlaySfx(SfxId.Select, 1.8f);
+                        AudioManager.Instance.PlaySfx(SfxId.Typewriter, UnityEngine.Random.Range(0.9f, 1.1f));
                     }
                 }
 

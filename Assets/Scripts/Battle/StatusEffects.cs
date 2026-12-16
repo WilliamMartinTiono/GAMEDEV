@@ -11,7 +11,19 @@ namespace Lexoria.Battle
         DefenceUp = 2,
         Shield = 3,
         Dodge = 4,
-        Guard = 5
+        Guard = 5,
+
+        /// <summary>Dark Howl: the hero's words deal 25% less damage.</summary>
+        Weaken = 6,
+
+        /// <summary>The enemy slips away from words shorter than 5 letters.</summary>
+        Evade = 7,
+
+        /// <summary>Fire damage at the end of each round, like poison.</summary>
+        Burn = 8,
+
+        /// <summary>Iris's prism ward: incoming damage is reduced by 20%.</summary>
+        Ward = 9
     }
 
     public sealed class StatusEffect
@@ -24,7 +36,7 @@ namespace Lexoria.Battle
         /// <summary>Poison damage, Shield points or Guard armour.</summary>
         public int Amount;
 
-        public bool IsDebuff => Type == StatusType.Poison || Type == StatusType.Stun;
+        public bool IsDebuff => Type == StatusType.Poison || Type == StatusType.Stun || Type == StatusType.Weaken || Type == StatusType.Burn;
     }
 
     /// <summary>Status list for one combatant. Same-type effects merge.</summary>
@@ -130,6 +142,18 @@ namespace Lexoria.Battle
                         break;
                     case StatusType.DefenceUp:
                         builder.Append(Loc.Get("status.defenceup")).Append(" (").Append(effect.Turns).Append(')');
+                        break;
+                    case StatusType.Weaken:
+                        builder.Append(Loc.Get("status.weaken")).Append(" (").Append(effect.Turns).Append(')');
+                        break;
+                    case StatusType.Evade:
+                        builder.Append(Loc.Get("status.evade"));
+                        break;
+                    case StatusType.Burn:
+                        builder.Append(Loc.Get("status.burn")).Append(' ').Append(effect.Amount).Append(" (").Append(effect.Turns).Append(')');
+                        break;
+                    case StatusType.Ward:
+                        builder.Append(Loc.Get("status.ward")).Append(" (").Append(effect.Turns).Append(')');
                         break;
                 }
             }

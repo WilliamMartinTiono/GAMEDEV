@@ -17,6 +17,9 @@ namespace Lexoria.Managers
         public const string DefaultResourcePath = "Dictionary/words";
         public const int MinimumWordLength = 3;
 
+        /// <summary>School-friendly filter: words listed here are never accepted.</summary>
+        public const string BlockedResourcePath = "Dictionary/blocked";
+
         [Tooltip("Lines parsed per frame while loading.")]
         [Min(1000)]
         [SerializeField] private int _wordsPerFrame = 20000;
@@ -26,6 +29,9 @@ namespace Lexoria.Managers
         public bool IsReady { get; private set; }
         public float Progress { get; private set; }
         public int Count => _words.Count;
+
+        /// <summary>Every accepted word (lower case).</summary>
+        public IEnumerable<string> Words => _words;
 
         protected override void OnInitialize()
         {
@@ -86,6 +92,19 @@ namespace Lexoria.Managers
                     if (word.Length >= MinimumWordLength)
                     {
                         _words.Add(word);
+                    }
+                }
+            }
+
+            TextAsset blocked = Resources.Load<TextAsset>(BlockedResourcePath);
+            if (blocked != null)
+            {
+                foreach (string raw in blocked.text.Split('\n'))
+                {
+                    string word = raw.Trim().ToLowerInvariant();
+                    if (word.Length > 0 && word[0] != '#')
+                    {
+                        _words.Remove(word);
                     }
                 }
             }

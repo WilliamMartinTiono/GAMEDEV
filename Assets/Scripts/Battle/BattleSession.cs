@@ -40,6 +40,9 @@ namespace Lexoria.Battle
         public int LastHealAmount;
         public bool ChapterCompleted;
         public bool UnlockedNewChapter;
+        public int LastExp;
+        public bool LeveledUp;
+        public bool FinalChapterCleared;
 
         /// <summary>Story scenes already shown in this run (retries do not replay them).</summary>
         public readonly System.Collections.Generic.HashSet<string> StoryShown = new System.Collections.Generic.HashSet<string>();

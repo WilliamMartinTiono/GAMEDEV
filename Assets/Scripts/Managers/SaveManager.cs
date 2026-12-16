@@ -27,6 +27,7 @@ namespace Lexoria.Managers
         {
             Load();
             Loc.Language = (GameLanguage)Data.Settings.Language;
+            DisplaySettings.Apply(Data.Settings);
         }
 
         public void Load()
@@ -139,6 +140,13 @@ namespace Lexoria.Managers
         public void SetSfxVolume(float value)
         {
             Data.Settings.SfxVolume = Mathf.Clamp01(value);
+            SettingsChanged?.Invoke();
+        }
+
+        /// <summary>Saves the settings and tells listeners (story text size and speed, display).</summary>
+        public void NotifySettingsChanged()
+        {
+            Save();
             SettingsChanged?.Invoke();
         }
 

@@ -31,7 +31,8 @@ namespace Lexoria.Story
 
     /// <summary>
     /// The story of Lexoria: The Book of Words, told between battles.
-    /// Keys: "prologue", "chapter{n}.intro", "chapter{n}.boss", "chapter{n}.clear", "ending".
+    /// Keys: "prologue", "tutorial", "lesson.*", "chapter{n}.intro", "chapter{n}.battle2",
+    /// "chapter{n}.boss", "chapter{n}.clear", "ending".
     /// </summary>
     public static class StoryScript
     {
@@ -51,8 +52,103 @@ namespace Lexoria.Story
                   "Lalu penyihir Lord Oblivion merobek halaman-halamannya. Kata-kata mulai lenyap, dan dunia ikut menghilang."),
                 N("Forests fell silent. Kingdoms faded. Gentle animals twisted into monsters.",
                   "Hutan menjadi sunyi. Kerajaan memudar. Hewan-hewan yang ramah berubah menjadi monster."),
+                N("In a quiet library at the edge of the world, the last page glowed in the hands of a young apprentice named Lexi.",
+                  "Di sebuah perpustakaan sunyi di ujung dunia, halaman terakhir bersinar di tangan seorang murid muda bernama Lexi."),
                 L(Hero, "The Book chose me as its Wordkeeper. If words were taken, words will bring them back!",
                   "Kitab ini memilihku sebagai Wordkeeper. Jika kata-kata dicuri, kata-kata pula yang akan mengembalikannya!")
+            },
+
+            // ---- Tutorial (first battle of a new save) ----
+            ["tutorial"] = new[]
+            {
+                R("Fang", "First lesson, Wordkeeper! Tap letters, drag across them, or just type on your keyboard to spell an English word of 3+ letters.",
+                  "Pelajaran pertama, Wordkeeper! Ketuk huruf, seret di atasnya, atau ketik di keyboard untuk mengeja kata bahasa Inggris minimal 3 huruf."),
+                R("Fang", "Press ATTACK or Enter to strike. Longer words hit MUCH harder: a 6-letter word does about twice the damage of a 4-letter one.",
+                  "Tekan SERANG atau Enter untuk menyerang. Kata panjang jauh lebih sakit: kata 6 huruf memberi kira-kira dua kali damage kata 4 huruf."),
+                R("Fang", "See the red box on the right? That's what the enemy will do next turn. Plan around it!",
+                  "Lihat kotak merah di kanan? Itu yang akan dilakukan musuh giliran berikutnya. Atur strategimu!"),
+                R("Fang", "The bar under your word is your turn timer. Want no timer? Turn on Relaxed Mode in Settings.",
+                  "Bar di bawah katamu adalah timer giliran. Tidak mau timer? Nyalakan Mode Santai di Pengaturan."),
+                R("Fang", "My portrait is at the bottom left. Tap it to use my skill when it's charged. Stuck on letters? Press HINT or SCRAMBLE.",
+                  "Potretku ada di kiri bawah. Ketuk untuk memakai skill-ku saat sudah terisi. Buntu? Tekan PETUNJUK atau ACAK."),
+                L(Hero, "Spell, strike, watch, think. Got it. Let's go!",
+                  "Eja, serang, perhatikan, berpikir. Paham. Ayo!")
+            },
+
+            // ---- One-time lessons, shown the first time a mechanic appears ----
+            ["lesson.gem"] = new[]
+            {
+                R("Fang", "A gem tile! Long words leave them behind: Amber (+25%), Emerald (heals you) and Ruby (+50%). Use them in your next word.",
+                  "Ubin permata! Kata panjang meninggalkannya: Amber (+25%), Emerald (memulihkan HP), Ruby (+50%). Pakai di kata berikutnya.")
+            },
+            ["lesson.lock"] = new[]
+            {
+                N("Locked tiles can't be used until their lock runs out. Cursed tiles still work, but weaken the word.",
+                  "Ubin terkunci tidak bisa dipakai sampai kuncinya habis. Ubin terkutuk masih bisa dipakai, tapi melemahkan kata.")
+            },
+            ["lesson.burst"] = new[]
+            {
+                N("Your Lexicon Burst gauge is full! Your next word deals double damage and washes every curse and lock off the board.",
+                  "Gauge Lexicon Burst penuh! Kata berikutnya memberi damage x2 dan menghapus semua kutukan dan kunci di papan.")
+            },
+            ["lesson.secret"] = new[]
+            {
+                N("Each battle hides a Secret Word, shown under your HP. One more letter appears every turn. Spell it for a big reward!",
+                  "Setiap battle menyimpan Kata Rahasia, tampil di bawah HP-mu. Satu huruf terbuka tiap giliran. Eja untuk hadiah besar!")
+            },
+            ["lesson.meaning"] = new[]
+            {
+                N("Every word you spell is saved in the Dictionary with its Indonesian meaning. Open it from the main menu to review.",
+                  "Setiap kata yang kamu eja tersimpan di Kamus beserta artinya. Buka dari menu utama untuk mengulang.")
+            },
+            ["lesson.board5"] = new[]
+            {
+                N("The valley's magic is stronger: the letter board grows to 5x5. More letters, longer words!",
+                  "Sihir lembah lebih kuat: papan huruf membesar menjadi 5x5. Lebih banyak huruf, kata lebih panjang!")
+            },
+            ["lesson.potion"] = new[]
+            {
+                R("Bram", "Soup's ready! The potion button by your skills heals 25% of your HP. I'll keep up to three warm for you.",
+                  "Supnya siap! Tombol ramuan di dekat skill memulihkan 25% HP. Aku simpankan sampai tiga untukmu.")
+            },
+
+            // ---- A short scene before each chapter's second battle ----
+            ["chapter1.battle2"] = new[]
+            {
+                R("Fang", "These wolves were my packmates once. Oblivion's ink got into their hearts.",
+                  "Serigala-serigala ini dulu kawananku. Tinta Oblivion meresap ke hati mereka."),
+                L(Hero, "Then we'll write them free. One word at a time.",
+                  "Kalau begitu kita tulis ulang kebebasan mereka. Satu kata demi satu kata.")
+            },
+            ["chapter2.battle2"] = new[]
+            {
+                R("Atlas", "Careful, the Sand Phantom slips away from short words. Spell five letters or more to pin it down!",
+                  "Hati-hati, Sand Phantom menghindari kata pendek. Eja lima huruf atau lebih untuk mengenainya!"),
+                L(Hero, "Long words, then. Good thing I read a lot.",
+                  "Kata panjang, ya. Untung aku banyak membaca.")
+            },
+            ["chapter3.battle2"] = new[]
+            {
+                R("Bram", "The village children haven't eaten properly in weeks. Let's finish this so I can cook for everyone.",
+                  "Anak-anak desa belum makan dengan layak berminggu-minggu. Ayo selesaikan ini supaya aku bisa memasak untuk semua."),
+                L(Hero, "Keep the soup warm, Bram. We're almost there.",
+                  "Jaga supnya tetap hangat, Bram. Kita hampir sampai.")
+            },
+            ["chapter4.battle2"] = new[]
+            {
+                R("Iris", "The Thunder Spirit strikes twice. My ward softens every blow; colour and nature words call it.",
+                  "Thunder Spirit menyerang dua kali. Perisaiku melunakkan setiap pukulan; kata warna dan alam memanggilnya."),
+                L(Hero, "Silver, storm, river... I'll keep them coming.",
+                  "Silver, storm, river... akan terus kuucapkan.")
+            },
+            ["chapter5.battle2"] = new[]
+            {
+                R("Dr. Marrow", "Bone and armour everywhere. Body part words pierce armour completely, remember that.",
+                  "Tulang dan zirah di mana-mana. Kata bagian tubuh menembus armor sepenuhnya, ingat itu."),
+                R("Dr. Marrow", "And Oblivion himself? He fears every kind of word, each the first time he hears it.",
+                  "Dan Oblivion sendiri? Ia takut pada setiap jenis kata, masing-masing saat pertama kali ia mendengarnya."),
+                L(Hero, "Then I'll use them all.",
+                  "Kalau begitu akan kupakai semuanya.")
             },
 
             ["chapter1.intro"] = new[]
@@ -107,8 +203,8 @@ namespace Lexoria.Story
 
             ["chapter3.intro"] = new[]
             {
-                N("Chapter 3: The Valley of Life. Poison has spoiled the village's food and water. The letter board grows larger here.",
-                  "Chapter 3: The Valley of Life. Racun telah merusak makanan dan air desa. Papan huruf di sini menjadi lebih besar."),
+                N("Chapter 3: The Valley of Life. Poison has spoiled the village's food and water.",
+                  "Chapter 3: The Valley of Life. Racun telah merusak makanan dan air desa."),
                 R("Bram", "Hungry travellers? Ah, nothing grows in this poison... but my soup still does!",
                   "Pengembara yang lapar? Ah, tidak ada yang tumbuh di tengah racun ini... tapi supku masih bisa!"),
                 R("Bram", "Spell me some food words and I'll keep you healthy. Hearty Feast, coming right up!",

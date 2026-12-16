@@ -30,6 +30,7 @@ namespace Lexoria.Battle
         public int ArmourBlocked;
         public int Final;
         public int PounceDamage;
+        public bool Pierced;
     }
 
     /// <summary>
@@ -53,6 +54,9 @@ namespace Lexoria.Battle
         public const float ComboMax = 2f;
         public const float WeaknessMultiplier = 1.5f;
         public const float MultiplierCap = 6f;
+
+        /// <summary>Higher cap used only when a Burst or Secret Word bonus is in play.</summary>
+        public const float BonusMultiplierCap = 8f;
         public const int StreakMinimumLetters = 5;
 
         public static float LengthMultiplier(int letterCount)
@@ -101,7 +105,8 @@ namespace Lexoria.Battle
             return (int)Math.Round(value, MidpointRounding.AwayFromZero);
         }
 
-        public static DamageResult Calculate(WordCast cast, int streakAfterCast, CharacterData guardian, WordCategory weakCategory, int armour)
+        /// <param name="bonusMultiplier">Burst, Secret Word and Weaken factors, applied before the cap.</param>
+        public static DamageResult Calculate(WordCast cast, int streakAfterCast, CharacterData guardian, WordCategory weakCategory, int armour, float bonusMultiplier = 1f)
         {
             var result = new DamageResult
             {
@@ -150,10 +155,13 @@ namespace Lexoria.Battle
                 multiplier *= WeaknessMultiplier;
             }
 
-            result.TotalMultiplier = Math.Min(multiplier, MultiplierCap);
+            multiplier *= Math.Max(0f, bonusMultiplier);
+            result.TotalMultiplier = Math.Min(multiplier, bonusMultiplier > 1f ? BonusMultiplierCap : MultiplierCap);
 
             int raw = Math.Max(1, RoundHalfAway(baseDamage * result.TotalMultiplier));
-            int final = Math.Max(1, raw - Math.Max(0, armour));
+            bool pierce = guardianMatches && guardian.GuardianBonus == GuardianBonus.Pierce;
+            result.Pierced = pierce && armour > 0;
+            int final = Math.Max(1, raw - (pierce ? 0 : Math.Max(0, armour)));
             result.ArmourBlocked = raw - final;
             result.Final = final;
 

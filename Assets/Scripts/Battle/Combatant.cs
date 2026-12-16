@@ -17,6 +17,7 @@ namespace Lexoria.Battle
     {
         /// <summary>Damage taken while Defence Up is active is multiplied by this.</summary>
         public const float DefenceUpFactor = 0.6f;
+        public const float WardFactor = 0.8f;
 
         public Combatant(string name, int maxHp, int currentHp, int armour)
         {
@@ -62,6 +63,11 @@ namespace Lexoria.Battle
             if (Statuses.Has(StatusType.DefenceUp))
             {
                 damage = Mathf.RoundToInt(damage * DefenceUpFactor);
+            }
+
+            if (Statuses.Has(StatusType.Ward))
+            {
+                damage = Mathf.RoundToInt(damage * WardFactor);
             }
 
             StatusEffect shield = Statuses.Get(StatusType.Shield);

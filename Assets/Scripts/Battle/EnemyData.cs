@@ -19,7 +19,31 @@ namespace Lexoria.Battle
         Lock = 7,
 
         /// <summary>Takes Power seconds off the player's next turn timer.</summary>
-        Haste = 8
+        Haste = 8,
+
+        /// <summary>Until the next enemy turn, words shorter than 5 letters miss.</summary>
+        Evade = 9,
+
+        /// <summary>Two quick hits of Attack x Power each.</summary>
+        DoubleStrike = 10,
+
+        /// <summary>Dark Howl: weakens the hero's words for Duration turns and scrambles the board.</summary>
+        Weaken = 11,
+
+        /// <summary>Shuffles every letter on the board.</summary>
+        Scramble = 12,
+
+        /// <summary>A hit that also sets the hero on fire for Duration turns.</summary>
+        Burn = 13,
+
+        /// <summary>Word Erasure: Power tiles vanish and come back as hard letters.</summary>
+        Erase = 14,
+
+        /// <summary>Absolute Darkness: locks Power percent of the board for Duration turns.</summary>
+        Darkness = 15,
+
+        /// <summary>Elemental Chaos: fire, ice and thunder at once (hit, burn and two locks).</summary>
+        Chaos = 16
     }
 
     /// <summary>One entry of an enemy's move pool.</summary>
@@ -64,6 +88,9 @@ namespace Lexoria.Battle
 
         [Tooltip("Optional sprite-sheet animation (Lexoria > Build Animations fills this in).")]
         [SerializeField] private RuntimeAnimatorController _animator;
+
+        [Tooltip("Final-boss rule: every word category is a weakness the first time it is used in the battle.")]
+        [SerializeField] private bool _weakToEveryCategory;
         [SerializeField] private bool _isBoss;
 
         [Min(1)]
@@ -95,6 +122,14 @@ namespace Lexoria.Battle
         public string DisplayName => _displayName;
         public Sprite Sprite => _sprite;
         public RuntimeAnimatorController Animator => _animator;
+        public bool WeakToEveryCategory => _weakToEveryCategory;
+
+#if UNITY_EDITOR
+        public void EditorSetWeakToEveryCategory(bool value)
+        {
+            _weakToEveryCategory = value;
+        }
+#endif
         public bool IsBoss => _isBoss;
         public int MaxHp => _maxHp;
         public int Attack => _attack;

@@ -39,10 +39,13 @@ namespace Lexoria.EditorTools
                 ProjectPaths.EnsureFolder(ProjectPaths.Prefabs + "/" + folder);
             }
 
-            BuildCharacter(PrefabPaths.Hero, "Hero", new Vector2(400f, 400f), true, false, ProjectLayers.TagHero);
-            BuildCharacter(PrefabPaths.Companion, "Companion", new Vector2(290f, 290f), true, false, ProjectLayers.TagCompanion);
-            BuildCharacter(PrefabPaths.Enemy, "Enemy", new Vector2(430f, 430f), false, false, ProjectLayers.TagEnemy);
-            BuildCharacter(PrefabPaths.Boss, "Boss", new Vector2(540f, 540f), false, true, ProjectLayers.TagEnemy);
+            // Whole multiples of the sprite-sheet frame so every art pixel covers the same
+            // number of screen pixels: 128 px frames x3 (hero, enemies) and x2 (companions),
+            // 160 px boss frames x3.
+            BuildCharacter(PrefabPaths.Hero, "Hero", new Vector2(384f, 384f), true, false, ProjectLayers.TagHero);
+            BuildCharacter(PrefabPaths.Companion, "Companion", new Vector2(256f, 256f), true, false, ProjectLayers.TagCompanion);
+            BuildCharacter(PrefabPaths.Enemy, "Enemy", new Vector2(384f, 384f), false, false, ProjectLayers.TagEnemy);
+            BuildCharacter(PrefabPaths.Boss, "Boss", new Vector2(480f, 480f), false, true, ProjectLayers.TagEnemy);
             BuildLetterTile();
             BuildPuzzleBoard();
             BuildHpBar();
@@ -382,13 +385,15 @@ namespace Lexoria.EditorTools
             root.AddComponent<AnimationManager>();
             var ui = root.AddComponent<UIManager>();
 
-            var musicSource = root.AddComponent<AudioSource>();
-            musicSource.playOnAwake = false;
-            musicSource.loop = true;
-            var sfxSource = root.AddComponent<AudioSource>();
-            sfxSource.playOnAwake = false;
-            EditorUI.Wire(audio, "_musicSource", musicSource);
-            EditorUI.Wire(audio, "_sfxSource", sfxSource);
+            EditorUI.Wire(audio, "_musicSource", LoopSource(root, true));
+            EditorUI.Wire(audio, "_musicSourceB", LoopSource(root, true));
+            EditorUI.Wire(audio, "_ambienceSource", LoopSource(root, true));
+            EditorUI.Wire(audio, "_sfxSource", LoopSource(root, false));
+            EditorUI.Wire(audio, "_menuMusic", AudioAssets.Music("Menu Theme"));
+            EditorUI.Wire(audio, "_battleMusic", AudioAssets.Music("Battle Theme"));
+            EditorUI.Wire(audio, "_bossMusic", AudioAssets.Music("Boss Theme"));
+            EditorUI.Wire(audio, "_endingMusic", AudioAssets.Music("Ending Theme"));
+            AudioAssets.WireSfx(audio);
             EditorUI.Wire(resources, "_database", database);
 
             var eventSystem = new GameObject("EventSystem", typeof(EventSystem));
@@ -426,6 +431,14 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(ui, "_toastText", toastText);
 
             return Save(root, PrefabPaths.Managers);
+        }
+
+        private static AudioSource LoopSource(GameObject root, bool loop)
+        {
+            var source = root.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = loop;
+            return source;
         }
 
         public static void ConfigureScaler(CanvasScaler scaler)

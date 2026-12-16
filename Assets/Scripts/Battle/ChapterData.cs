@@ -28,6 +28,9 @@ namespace Lexoria.Battle
         [Range(3, 6)]
         [SerializeField] private int _boardSize = 4;
 
+        [Tooltip("Looping background sound for this chapter's battles.")]
+        [SerializeField] private AudioClip _ambience;
+
         public int Number => _number;
         public string TitleKey => _titleKey;
         public Sprite Background => _background;
@@ -36,6 +39,14 @@ namespace Lexoria.Battle
         public float HealOnWin => _healOnWin;
         public Color Accent => _accent;
         public int BoardSize => Mathf.Clamp(_boardSize, 3, 6);
+        public AudioClip Ambience => _ambience;
+
+#if UNITY_EDITOR
+        public void EditorSetAmbience(AudioClip clip)
+        {
+            _ambience = clip;
+        }
+#endif
 
         /// <summary>Board grows with the story: 4x4 for chapters 1-2, 5x5 from chapter 3.</summary>
         public static int DefaultBoardSize(int chapterNumber)

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace Lexoria.UI
 {
-    /// <summary>Shown after a lost battle: retry with full HP, chapter select or main menu.</summary>
+    /// <summary>Shown after a lost battle: a tip, then retry (HP the battle began with, at least half), chapter select or main menu.</summary>
     [DisallowMultipleComponent]
     public sealed class GameOverScreen : MonoBehaviour
     {
@@ -16,6 +16,9 @@ namespace Lexoria.UI
         [SerializeField] private Button _retryButton;
         [SerializeField] private Button _chaptersButton;
         [SerializeField] private Button _menuButton;
+        [SerializeField] private Text _tipLabel;
+
+        public const int TipCount = 8;
 
         private void Start()
         {
@@ -30,6 +33,11 @@ namespace Lexoria.UI
             {
                 _enemyImage.sprite = battle.Enemy.Sprite;
                 _enemyImage.preserveAspect = true;
+            }
+
+            if (_tipLabel != null)
+            {
+                _tipLabel.text = Loc.Format("gameover.tip", Loc.Get("tip." + Random.Range(1, TipCount + 1)));
             }
 
             _retryButton.onClick.AddListener(() => game.RetryBattle());

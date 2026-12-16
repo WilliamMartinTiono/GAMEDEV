@@ -739,6 +739,42 @@ namespace Lexoria.Managers
             }
         }
 
+        /// <summary>Word Erasure: up to <paramref name="count"/> plain consonants turn into hard letters (J, K, X, Z...).</summary>
+        public int EraseLetters(int count)
+        {
+            var hard = new List<TileData>();
+            foreach (TileData data in _tilesByLetter.Values)
+            {
+                if (data.IsHardLetter && !data.IsQu)
+                {
+                    hard.Add(data);
+                }
+            }
+
+            if (hard.Count == 0 || _model == null)
+            {
+                return 0;
+            }
+
+            var wanted = new List<TileData>(count);
+            for (int i = 0; i < count; i++)
+            {
+                wanted.Add(hard[_random.NextInt(0, hard.Count)]);
+            }
+
+            List<BoardTile> changed = _model.SeedLetters(AllTiles(), wanted, count);
+            foreach (BoardTile tile in changed)
+            {
+                LetterTile view = _board.GetView(_model.FindCell(tile));
+                view.Bind(tile, SpriteFor(tile));
+                view.PlayPop();
+            }
+
+            return changed.Count;
+        }
+
+        public int TileCount => _columns * _rows;
+
         /// <summary>Prism Cleanse: removes every curse and lock. Returns how many tiles were cleansed.</summary>
         public int Cleanse()
         {

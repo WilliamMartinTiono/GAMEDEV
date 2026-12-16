@@ -7,7 +7,7 @@ namespace Lexoria.EditorTools
     /// <summary>
     /// Technical textures the official pack does not contain: a white pixel for
     /// fill bars, a soft radial glow for bursts, auras and shadows, and the
-    /// rounded 9-slice panel and frame used by the fantasy UI.
+    /// pixel-art 9-slice panel and frame used by the UI.
     /// </summary>
     internal static class GeneratedArt
     {
@@ -24,47 +24,73 @@ namespace Lexoria.EditorTools
                 return new Color(1f, 1f, 1f, alpha * alpha);
             });
 
-            // Rounded panel: soft top-to-bottom shading and a bright rim, tinted by Image.color.
+            // Pixel panel: stepped corners, a light bevel on the top and left edges and a
+            // dark one on the bottom and right, tinted by Image.color. 9-sliced, point filtered.
             if (Write(UiAssets.PanelRoundPath, PanelSize, (x, y, size) =>
             {
-                float d = RoundedDistance(x, y, size, PanelRadius);
-                float alpha = Mathf.Clamp01(0.5f - d);
-                float shade = Mathf.Lerp(0.8f, 1f, y / (float)(size - 1));
-                float rim = Mathf.Clamp01(1f - Mathf.Abs(d + 2.5f) / 1.5f);
-                float value = Mathf.Lerp(shade, 1f, rim * 0.6f);
-                return new Color(value, value, value, alpha);
+                if (!InsidePixelShape(x, y, size))
+                {
+                    return Color.clear;
+                }
+
+                int edge = EdgeDistance(x, y, size);
+                if (edge == 0)
+                {
+                    return new Color(0.35f, 0.35f, 0.4f, 1f);
+                }
+
+                bool topLeft = y >= size - 1 - (edge + 1) || x <= edge + 1;
+                if (edge <= 2)
+                {
+                    float bevel = topLeft && (y >= size - 3 || x <= 2) ? 1f : x >= size - 3 || y <= 2 ? 0.72f : 0.9f;
+                    return new Color(bevel, bevel, bevel, 1f);
+                }
+
+                // Two-tone fill in 2-texel horizontal bands for a hand-pixelled look.
+                float fill = ((y / 2) % 2 == 0) ? 0.86f : 0.84f;
+                return new Color(fill, fill, fill, 1f);
             }))
             {
                 SetBorder(UiAssets.PanelRoundPath, PanelBorder);
             }
 
-            // Ornamental frame: a crisp ring with a soft outer glow, tinted gold by the UI.
+            // Pixel ring: a 2-texel band following the same stepped outline.
             if (Write(UiAssets.PanelFramePath, PanelSize, (x, y, size) =>
             {
-                float d = RoundedDistance(x, y, size, PanelRadius);
-                float ring = Mathf.Clamp01(1f - Mathf.Abs(d + 2f) / 2f);
-                float glow = d > -2f ? Mathf.Clamp01(1f - (d + 2f) / 6f) * 0.35f : 0f;
-                return new Color(1f, 1f, 1f, Mathf.Max(ring, glow));
+                if (!InsidePixelShape(x, y, size))
+                {
+                    return Color.clear;
+                }
+
+                int edge = EdgeDistance(x, y, size);
+                return edge <= 1 ? Color.white : edge == 2 ? new Color(1f, 1f, 1f, 0.35f) : Color.clear;
             }))
             {
                 SetBorder(UiAssets.PanelFramePath, PanelBorder);
             }
         }
 
-        private const int PanelSize = 96;
-        private const float PanelRadius = 22f;
-        private const int PanelBorder = 30;
+        /// <summary>Texture size of the pixel panels; each texel shows as 4 canvas units (PPU 25).</summary>
+        private const int PanelSize = 32;
+        private const int PanelBorder = 8;
+        private const int CornerSteps = 3;
 
-        /// <summary>Signed distance to a rounded square inset by 6 px (negative inside).</summary>
-        private static float RoundedDistance(int x, int y, int size, float radius)
+        /// <summary>Square with corners cut in pixel steps (3, 2, 1 texels).</summary>
+        private static bool InsidePixelShape(int x, int y, int size)
         {
-            float inset = 6f;
-            float half = size * 0.5f - inset;
-            float px = Mathf.Abs(x + 0.5f - size * 0.5f) - (half - radius);
-            float py = Mathf.Abs(y + 0.5f - size * 0.5f) - (half - radius);
-            float outside = Mathf.Sqrt(Mathf.Max(px, 0f) * Mathf.Max(px, 0f) + Mathf.Max(py, 0f) * Mathf.Max(py, 0f));
-            float inside = Mathf.Min(Mathf.Max(px, py), 0f);
-            return outside + inside - radius;
+            int dx = Mathf.Min(x, size - 1 - x);
+            int dy = Mathf.Min(y, size - 1 - y);
+            return dx + dy >= CornerSteps;
+        }
+
+        /// <summary>Texel distance to the stepped outline (0 = outermost ring).</summary>
+        private static int EdgeDistance(int x, int y, int size)
+        {
+            int dx = Mathf.Min(x, size - 1 - x);
+            int dy = Mathf.Min(y, size - 1 - y);
+            int straight = Mathf.Min(dx, dy);
+            int diagonal = dx + dy - CornerSteps;
+            return Mathf.Max(0, Mathf.Min(straight, diagonal));
         }
 
         private static void SetBorder(string assetPath, int border)

@@ -49,26 +49,40 @@ namespace Lexoria.UI
             _subtitleLabel.text = Loc.Format("victory.defeated", stats.EnemyName);
             _statsLabel.text = StatsFormatter.Format(stats);
 
+            string reward;
             if (allClear)
             {
-                _rewardLabel.text = Loc.Get("victory.allclear");
+                reward = Loc.Get("victory.allclear");
             }
             else if (session.ChapterCompleted)
             {
-                _rewardLabel.text = session.UnlockedNewChapter && chapter != null ? Loc.Format("victory.unlocked", chapter.Number + 1) : string.Empty;
+                reward = chapter != null ? Loc.Format("victory.page", chapter.Number) : string.Empty;
+                if (session.UnlockedNewChapter && chapter != null)
+                {
+                    reward += "\n" + Loc.Format("victory.unlocked", chapter.Number + 1);
+                }
             }
             else
             {
-                _rewardLabel.text = Loc.Format("victory.heal", session.LastHealAmount);
+                reward = Loc.Format("victory.heal", session.LastHealAmount);
             }
 
-            _continueLabel.text = session.ChapterCompleted ? Loc.Get("victory.chapters") : Loc.Get("victory.next");
+            int exp = SaveManager.Instance.Data.Exp;
+            string expLine = Loc.Format("victory.exp", session.LastExp, Progression.Level(exp));
+            if (session.LeveledUp)
+            {
+                expLine += "  " + Loc.Format("victory.levelup", game.HeroMaxHp);
+            }
+
+            _rewardLabel.text = string.IsNullOrEmpty(reward) ? expLine : reward + "\n" + expLine;
+
+            _continueLabel.text = allClear ? Loc.Get("victory.epilogue") : session.ChapterCompleted ? Loc.Get("victory.chapters") : Loc.Get("victory.next");
             _continueButton.onClick.AddListener(() => game.ContinueAfterVictory());
             _menuButton.onClick.AddListener(() => game.GoToMainMenu());
 
             if (AudioManager.Exists)
             {
-                AudioManager.Instance.PlaySfx(SfxId.Victory);
+                AudioManager.Instance.PlaySfx(session.LeveledUp ? SfxId.Achievement : SfxId.Victory);
                 AudioManager.Instance.PlayMusic(MusicId.Menu);
             }
 

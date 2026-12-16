@@ -12,6 +12,7 @@ namespace Lexoria.UI
     {
         [SerializeField] private ChapterCard[] _cards = new ChapterCard[5];
         [SerializeField] private Button _backButton;
+        [SerializeField] private Text _pagesLabel;
 
         private void Start()
         {
@@ -41,6 +42,7 @@ namespace Lexoria.UI
         {
             ResourceManager resources = ResourceManager.Instance;
             SaveManager save = SaveManager.Instance;
+            int pages = 0;
             for (int i = 0; i < _cards.Length; i++)
             {
                 ChapterCard card = _cards[i];
@@ -56,8 +58,19 @@ namespace Lexoria.UI
                     continue;
                 }
 
+                if (save.IsChapterCleared(chapter.Number))
+                {
+                    pages++;
+                }
+
                 int index = i;
                 card.Bind(chapter, save.IsChapterUnlocked(chapter.Number), save.IsChapterCleared(chapter.Number), () => GameManager.Instance.StartChapter(index));
+            }
+
+            if (_pagesLabel != null)
+            {
+                // Each boss returns one page of the Book of Words.
+                _pagesLabel.text = Loc.Format("chapters.pages", pages, _cards.Length);
             }
         }
     }

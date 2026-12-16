@@ -58,9 +58,21 @@ namespace Lexoria.EditorTools
                 return new ArtImportRule(SpriteImportMode.Multiple, 100f, 8192, TextureImporterCompression.Uncompressed, false, true);
             }
 
+            if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Pixel/Tiles/"))
+            {
+                // Pixel alphabet sheets: sliced like the originals, crisp point filtering.
+                return new ArtImportRule(SpriteImportMode.Multiple, 330f, 2048, TextureImporterCompression.CompressedHQ, false, true);
+            }
+
             if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Pixel/"))
             {
                 return new ArtImportRule(SpriteImportMode.Single, 100f, 2048, TextureImporterCompression.Uncompressed, false, true);
+            }
+
+            if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "UI/Generated/") && path.Contains("Pixel"))
+            {
+                // Pixel panels: 4 canvas units per texel, so every panel shares one pixel grid.
+                return new ArtImportRule(SpriteImportMode.Single, 25f, 256, TextureImporterCompression.Uncompressed, false, true);
             }
 
             if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "UI/Generated/"))
