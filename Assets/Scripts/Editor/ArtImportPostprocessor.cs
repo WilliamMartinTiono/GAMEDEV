@@ -28,8 +28,9 @@ namespace Lexoria.EditorTools
     /// <summary>Per-folder texture settings.</summary>
     internal readonly struct ArtImportRule
     {
-        private ArtImportRule(SpriteImportMode mode, float pixelsPerUnit, int maxSize, TextureImporterCompression compression)
+        private ArtImportRule(SpriteImportMode mode, float pixelsPerUnit, int maxSize, TextureImporterCompression compression, bool mipmaps = false)
         {
+            Mipmaps = mipmaps;
             Mode = mode;
             PixelsPerUnit = pixelsPerUnit;
             MaxSize = maxSize;
@@ -41,26 +42,29 @@ namespace Lexoria.EditorTools
         public int MaxSize { get; }
         public TextureImporterCompression Compression { get; }
 
+        /// <summary>Art drawn far below its source size gets mipmaps so it stays sharp instead of shimmering.</summary>
+        public bool Mipmaps { get; }
+
         public static ArtImportRule For(string path)
         {
             if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Tiles/"))
             {
-                return new ArtImportRule(SpriteImportMode.Multiple, 330f, 2048, TextureImporterCompression.CompressedHQ);
+                return new ArtImportRule(SpriteImportMode.Multiple, 330f, 2048, TextureImporterCompression.CompressedHQ, true);
             }
 
             if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Background/"))
             {
-                return new ArtImportRule(SpriteImportMode.Single, 100f, 2048, TextureImporterCompression.Compressed);
+                return new ArtImportRule(SpriteImportMode.Single, 100f, 2048, TextureImporterCompression.CompressedHQ);
             }
 
             if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Characters/") || path.StartsWith(ArtImportPostprocessor.ArtRoot + "Enemies/"))
             {
-                return new ArtImportRule(SpriteImportMode.Single, 512f, 1024, TextureImporterCompression.CompressedHQ);
+                return new ArtImportRule(SpriteImportMode.Single, 512f, 2048, TextureImporterCompression.CompressedHQ, true);
             }
 
             if (path.EndsWith("/" + SpriteSliceTable.HeartBarFile))
             {
-                return new ArtImportRule(SpriteImportMode.Multiple, 100f, 2048, TextureImporterCompression.CompressedHQ);
+                return new ArtImportRule(SpriteImportMode.Multiple, 100f, 2048, TextureImporterCompression.CompressedHQ, true);
             }
 
             return new ArtImportRule(SpriteImportMode.Single, 100f, 2048, TextureImporterCompression.Compressed);
@@ -74,7 +78,8 @@ namespace Lexoria.EditorTools
                 && Mathf.Approximately(importer.spritePixelsPerUnit, PixelsPerUnit)
                 && importer.maxTextureSize == MaxSize
                 && importer.textureCompression == Compression
-                && !importer.mipmapEnabled;
+                && importer.mipmapEnabled == Mipmaps
+                && importer.filterMode == (Mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear);
         }
 
         public void Apply(TextureImporter importer)
@@ -82,8 +87,9 @@ namespace Lexoria.EditorTools
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = Mode;
             importer.spritePixelsPerUnit = PixelsPerUnit;
-            importer.mipmapEnabled = false;
-            importer.filterMode = FilterMode.Bilinear;
+            importer.mipmapEnabled = Mipmaps;
+            importer.filterMode = Mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear;
+            importer.anisoLevel = Mipmaps ? 4 : 1;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.alphaIsTransparency = importer.DoesSourceTextureHaveAlpha();
             importer.sRGBTexture = true;
