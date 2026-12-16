@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using Lexoria.Utilities;
 using UnityEditor;
@@ -132,34 +131,20 @@ namespace Lexoria.EditorTools
                 return;
             }
 
-            try
+            // Prefer a URP asset the project already has (the URP 2D template ships one).
+            foreach (string guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset"))
             {
-                ProjectPaths.EnsureFolder("Assets/Settings");
-                const string rendererPath = "Assets/Settings/Lexoria_Renderer2D.asset";
-                const string pipelinePath = "Assets/Settings/Lexoria_URP2D.asset";
-                var renderer = AssetDatabase.LoadAssetAtPath<Renderer2DData>(rendererPath);
-                if (renderer == null)
+                var existing = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
+                if (existing != null)
                 {
-                    renderer = ScriptableObject.CreateInstance<Renderer2DData>();
-                    AssetDatabase.CreateAsset(renderer, rendererPath);
+                    GraphicsSettings.defaultRenderPipeline = existing;
+                    QualitySettings.renderPipeline = existing;
+                    Debug.Log($"[Lexoria] Using URP asset {existing.name}.");
+                    return;
                 }
-
-                var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(pipelinePath);
-                if (pipeline == null)
-                {
-                    pipeline = UniversalRenderPipelineAsset.Create(renderer);
-                    AssetDatabase.CreateAsset(pipeline, pipelinePath);
-                }
-
-                GraphicsSettings.defaultRenderPipeline = pipeline;
-                QualitySettings.renderPipeline = pipeline;
-                AssetDatabase.SaveAssets();
-                Debug.Log("[Lexoria] URP 2D pipeline assigned.");
             }
-            catch (Exception exception)
-            {
-                Debug.LogWarning($"[Lexoria] Could not create the URP 2D asset automatically ({exception.Message}). Create one via Assets > Create > Rendering > URP 2D Asset and assign it in Project Settings > Graphics.");
-            }
+
+            Debug.LogWarning("[Lexoria] No URP asset found. The UI-based game still runs; to use URP 2D create one via Assets > Create > Rendering > URP Asset (with 2D Renderer) and assign it in Project Settings > Graphics.");
 #endif
         }
     }
