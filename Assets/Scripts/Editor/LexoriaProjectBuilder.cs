@@ -23,7 +23,7 @@ namespace Lexoria.EditorTools
         /// Raise this whenever generated scenes or prefabs change, so a project
         /// that pulls new scripts rebuilds them automatically.
         /// </summary>
-        public const int LayoutVersion = 6;
+        public const int LayoutVersion = 7;
 
         private const string VersionFile = "Library/LexoriaLayoutVersion.txt";
 

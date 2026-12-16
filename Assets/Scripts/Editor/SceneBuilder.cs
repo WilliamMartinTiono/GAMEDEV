@@ -83,7 +83,7 @@ namespace Lexoria.EditorTools
 
         private static Sprite Background(int chapterIndex)
         {
-            return AssetDatabase.LoadAssetAtPath<Sprite>(ProjectPaths.Background(chapterIndex));
+            return ProjectPaths.ChapterBackground(chapterIndex);
         }
 
         private static Sprite CharacterArt(string name)

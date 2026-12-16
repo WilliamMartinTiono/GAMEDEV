@@ -58,6 +58,11 @@ namespace Lexoria.EditorTools
                 return new ArtImportRule(SpriteImportMode.Multiple, 100f, 8192, TextureImporterCompression.Uncompressed, false, true);
             }
 
+            if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Pixel/"))
+            {
+                return new ArtImportRule(SpriteImportMode.Single, 100f, 2048, TextureImporterCompression.Uncompressed, false, true);
+            }
+
             if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "UI/Generated/"))
             {
                 return new ArtImportRule(SpriteImportMode.Single, 100f, 256, TextureImporterCompression.Uncompressed);

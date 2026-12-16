@@ -54,6 +54,19 @@ namespace Lexoria.EditorTools
             return $"Assets/Art/Background/{ChapterFolders[chapterIndex]}/{ChapterBackgrounds[chapterIndex]}";
         }
 
+        /// <summary>Pixel-art version of the chapter background, generated from the original painting.</summary>
+        public static string PixelBackground(int chapterIndex)
+        {
+            return $"Assets/Art/Pixel/Backgrounds/{System.IO.Path.GetFileNameWithoutExtension(ChapterBackgrounds[chapterIndex])}.png";
+        }
+
+        /// <summary>The chapter background to show: the pixel version when present, else the original painting.</summary>
+        public static Sprite ChapterBackground(int chapterIndex)
+        {
+            Sprite pixel = AssetDatabase.LoadAssetAtPath<Sprite>(PixelBackground(chapterIndex));
+            return pixel != null ? pixel : AssetDatabase.LoadAssetAtPath<Sprite>(Background(chapterIndex));
+        }
+
         public static string Enemy(int chapterIndex, string fileName)
         {
             return $"Assets/Art/Enemies/{ChapterFolders[chapterIndex]}/{fileName}.png";
@@ -278,7 +291,7 @@ namespace Lexoria.EditorTools
                 Debug.LogWarning($"[Lexoria] Chapter {number}: alphabet sheet is not fully sliced; missing tiles fall back to text.");
             }
 
-            var background = AssetDatabase.LoadAssetAtPath<Sprite>(ProjectPaths.Background(index));
+            Sprite background = ProjectPaths.ChapterBackground(index);
             ChapterData chapter = Asset<ChapterData>($"{ProjectPaths.Chapters}/Chapter_{number}.asset");
             chapter.EditorSetup(number, "chapter." + number, background, letterSprites, battles, 0.2f, ChapterAccents[index]);
             Save(chapter);

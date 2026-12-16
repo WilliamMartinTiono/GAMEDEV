@@ -89,6 +89,12 @@ namespace Lexoria.EditorTools
 
                 var serialized = new SerializedObject(owner);
                 serialized.FindProperty("_animator").objectReferenceValue = controller;
+                Sprite pose = FirstIdleFrame(folder, artName);
+                if (pose != null)
+                {
+                    serialized.FindProperty("_sprite").objectReferenceValue = pose;
+                }
+
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(owner);
                 built++;
@@ -122,6 +128,22 @@ namespace Lexoria.EditorTools
             return owners;
         }
 
+        /// <summary>
+        /// The first Idle frame, used as the character's static pose everywhere (menus, portraits, story)
+        /// so the pixel style matches the animated battle sprite.
+        /// </summary>
+        private static Sprite FirstIdleFrame(string folder, string artName)
+        {
+            string sheet = $"{folder}/Idle.png";
+            if (!File.Exists(sheet))
+            {
+                return null;
+            }
+
+            SpriteSlicer.LoadSprites(sheet).TryGetValue($"{artName}_Idle_0", out Sprite sprite);
+            return sprite;
+        }
+
         private static void Register(Dictionary<string, Object> owners, Object data, Sprite sprite, string displayName)
         {
             if (data == null)
@@ -131,7 +153,11 @@ namespace Lexoria.EditorTools
 
             if (sprite != null)
             {
-                owners[Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(sprite)).ToLowerInvariant()] = data;
+                string spritePath = AssetDatabase.GetAssetPath(sprite);
+                string key = spritePath.StartsWith(SheetRoot + "/")
+                    ? Path.GetFileName(Path.GetDirectoryName(spritePath))
+                    : Path.GetFileNameWithoutExtension(spritePath);
+                owners[key.ToLowerInvariant()] = data;
             }
 
             if (!string.IsNullOrEmpty(displayName) && !owners.ContainsKey(displayName.ToLowerInvariant()))
