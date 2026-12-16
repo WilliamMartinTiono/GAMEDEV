@@ -78,7 +78,7 @@ namespace Lexoria.EditorTools
             return rects.All(r => sprites.ContainsKey(r.Name));
         }
 
-        private static void Slice(string path, SliceRect[] rects)
+        public static void Slice(string path, SliceRect[] rects)
         {
             if (IsSliced(path, rects))
             {

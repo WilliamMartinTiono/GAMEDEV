@@ -64,7 +64,14 @@ namespace Lexoria.Characters
         private float _attackStart = NoEvent;
         private float _hitStart = NoEvent;
         private float _castStart = NoEvent;
+        private float _deathStart = NoEvent;
+        private float _hopStart = NoEvent;
+        private float _chargeStart = NoEvent;
+        private bool _charging;
+        private bool _hopping;
         private bool _idle = true;
+        private float _hop;
+        private float _trembleX;
 
         private float _lean;
         private float _squash;
@@ -101,6 +108,49 @@ namespace Lexoria.Characters
         public void PlayCast()
         {
             _castStart = _time;
+        }
+
+        /// <summary>Crouch, lean back and tremble until <see cref="EndCharge"/> (enemy wind-up).</summary>
+        public void BeginCharge()
+        {
+            _charging = true;
+            _chargeStart = _time;
+        }
+
+        public void EndCharge()
+        {
+            _charging = false;
+        }
+
+        /// <summary>Happy hops until <see cref="StopHops"/> (victory).</summary>
+        public void StartHops()
+        {
+            _hopping = true;
+            _hopStart = _time;
+        }
+
+        public void StopHops()
+        {
+            _hopping = false;
+        }
+
+        /// <summary>Topple backwards and sag; holds the last pose.</summary>
+        public void PlayDeath()
+        {
+            _idle = false;
+            _charging = false;
+            _hopping = false;
+            _deathStart = _time;
+        }
+
+        /// <summary>Clears every action and returns to idle (new battle, revived view).</summary>
+        public void ResetPose()
+        {
+            _attackStart = _hitStart = _castStart = _deathStart = NoEvent;
+            _charging = false;
+            _hopping = false;
+            _idle = true;
+            _lastStep = -1f;
         }
 
         private void Update()
@@ -185,6 +235,43 @@ namespace Lexoria.Characters
             if (c >= 0f && c < 0.5f)
             {
                 _squash += -Mathf.Sin(c / 0.5f * Mathf.PI) * 0.7f;
+            }
+
+            // Charge: crouch and lean back, trembling harder as it builds.
+            _trembleX = 0f;
+            if (_charging)
+            {
+                float k = Mathf.Clamp01((t - _chargeStart) / 0.35f);
+                _lean += -0.45f * k;
+                _squash += 0.45f * k;
+                _trembleX = Mathf.Sin(t * 75f) * 0.014f * k;
+            }
+
+            // Victory hops: up with a stretch, land with a squash.
+            _hop = 0f;
+            if (_hopping)
+            {
+                float hopPhase = ((t - _hopStart) % 0.6f) / 0.6f;
+                if (hopPhase < 0.7f)
+                {
+                    float air = hopPhase / 0.7f;
+                    _hop = Mathf.Sin(air * Mathf.PI);
+                    _squash += -0.5f * Mathf.Sin(air * Mathf.PI * 0.5f) * (1f - air);
+                }
+                else
+                {
+                    _squash += Mathf.Sin((hopPhase - 0.7f) / 0.3f * Mathf.PI) * 0.7f;
+                }
+            }
+
+            // Death: topple back and sag, then hold.
+            float d = t - _deathStart;
+            if (d >= 0f)
+            {
+                float k = Mathf.Clamp01(d / 0.45f);
+                float eased = k * k * (3f - 2f * k);
+                _lean += -1.4f * eased;
+                _squash += 1.6f * eased;
             }
         }
 
@@ -281,6 +368,8 @@ namespace Lexoria.Characters
             dx += size.x * _rippleAmount * _ripple * Mathf.Sin(v * 6f + u * 2f) * v;
             dx += size.x * _leanAmount * _lean * dir * bend;
             dy -= size.y * 0.04f * Mathf.Abs(_lean) * bend;
+            dx += size.x * _trembleX * v;
+            dy += size.y * 0.13f * _hop;
 
             if (_pixelSnap && pixel > 0f)
             {

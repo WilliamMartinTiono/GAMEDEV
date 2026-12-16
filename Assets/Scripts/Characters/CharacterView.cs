@@ -22,12 +22,32 @@ namespace Lexoria.Characters
         [SerializeField] private Text _sealsLabel;
         [SerializeField] private SpriteMotion _motion;
 
+        [Tooltip("Optional frame animation on the Sprite child. Used when the character has an Animator Controller.")]
+        [SerializeField] private Animator _animator;
+
         [Tooltip("True when the art faces right (attacks toward +X).")]
         [SerializeField] private bool _facesRight = true;
 
         private RectTransform _rect;
         private Vector2 _homePosition;
         private Coroutine _auraRoutine;
+        private readonly System.Collections.Generic.HashSet<int> _parameters = new System.Collections.Generic.HashSet<int>();
+
+        public static class AnimatorParams
+        {
+            public static readonly int Attack = Animator.StringToHash("Attack");
+            public static readonly int Hit = Animator.StringToHash("Hit");
+            public static readonly int Skill = Animator.StringToHash("Skill");
+            public static readonly int Death = Animator.StringToHash("Death");
+            public static readonly int Victory = Animator.StringToHash("Victory");
+            public static readonly int Charge = Animator.StringToHash("Charge");
+            public static readonly int Special = Animator.StringToHash("Special");
+            public static readonly int Phase = Animator.StringToHash("Phase");
+            public static readonly int Moving = Animator.StringToHash("Moving");
+        }
+
+        /// <summary>True when frame animation (sprite sheets) drives this character.</summary>
+        public bool IsFrameAnimated => _animator != null && _animator.enabled && _animator.runtimeAnimatorController != null;
 
         public RectTransform Rect => _rect != null ? _rect : (_rect = (RectTransform)transform);
         public RectTransform Body => _body;
@@ -39,9 +59,10 @@ namespace Lexoria.Characters
             _homePosition = _rect.anchoredPosition;
         }
 
-        public void Setup(Sprite sprite, float scale = 1f)
+        public void Setup(Sprite sprite, float scale = 1f, RuntimeAnimatorController controller = null)
         {
             gameObject.SetActive(true);
+            SetupAnimator(controller);
             if (_image != null)
             {
                 _image.sprite = sprite;
@@ -58,7 +79,7 @@ namespace Lexoria.Characters
             if (_motion != null)
             {
                 _motion.FacesRight = _facesRight;
-                _motion.SetIdle(true);
+                _motion.ResetPose();
             }
 
             Rect.localScale = Vector3.one * Mathf.Max(0.1f, scale);
@@ -76,6 +97,101 @@ namespace Lexoria.Characters
                 }
 
                 _auraRoutine = StartCoroutine(AuraRoutine());
+            }
+        }
+
+        private void SetupAnimator(RuntimeAnimatorController controller)
+        {
+            _parameters.Clear();
+            if (_animator == null)
+            {
+                return;
+            }
+
+            _animator.runtimeAnimatorController = controller;
+            _animator.enabled = controller != null;
+
+            // Hand-drawn frames replace the procedural bending.
+            if (_motion != null)
+            {
+                _motion.enabled = controller == null;
+            }
+
+            if (controller == null)
+            {
+                return;
+            }
+
+            _animator.Rebind();
+            foreach (AnimatorControllerParameter parameter in _animator.parameters)
+            {
+                _parameters.Add(parameter.nameHash);
+            }
+        }
+
+        /// <summary>Fires an Animator trigger if the controller has it. Returns true when it did.</summary>
+        private bool Trigger(int id)
+        {
+            if (!IsFrameAnimated || !_parameters.Contains(id))
+            {
+                return false;
+            }
+
+            _animator.SetTrigger(id);
+            return true;
+        }
+
+        public void SetMoving(bool moving)
+        {
+            if (IsFrameAnimated && _parameters.Contains(AnimatorParams.Moving))
+            {
+                _animator.SetBool(AnimatorParams.Moving, moving);
+            }
+        }
+
+        /// <summary>Boss phase change: animator clip if present, otherwise a big flash and pop.</summary>
+        public IEnumerator PlayPhaseTransition(Color color)
+        {
+            Trigger(AnimatorParams.Phase);
+            if (_motion != null)
+            {
+                _motion.PlayCast();
+            }
+
+            if (AnimationManager.Exists)
+            {
+                AnimationManager.Instance.Run(AnimationManager.Instance.Flash(_image, color, 0.6f));
+                yield return AnimationManager.Instance.Pop(Rect, 1.15f, 0.5f);
+            }
+        }
+
+        /// <summary>Enemy wind-up before an attack. Heavy attacks charge longer.</summary>
+        public IEnumerator PlayCharge(float seconds, Color glow)
+        {
+            Trigger(AnimatorParams.Charge);
+            if (_motion != null)
+            {
+                _motion.BeginCharge();
+            }
+
+            if (AnimationManager.Exists && _image != null)
+            {
+                AnimationManager.Instance.Run(AnimationManager.Instance.Flash(_image, glow, seconds));
+            }
+
+            yield return new WaitForSeconds(seconds);
+            if (_motion != null)
+            {
+                _motion.EndCharge();
+            }
+        }
+
+        public void PlayVictory()
+        {
+            Trigger(AnimatorParams.Victory);
+            if (_motion != null && !IsFrameAnimated)
+            {
+                _motion.StartHops();
             }
         }
 
@@ -106,25 +222,29 @@ namespace Lexoria.Characters
             }
         }
 
-        public IEnumerator PlayAttack()
+        /// <param name="special">Boss heavy attack: uses the Special clip when the controller has one.</param>
+        public IEnumerator PlayAttack(bool special = false)
         {
             if (!AnimationManager.Exists)
             {
                 yield break;
             }
 
-            if (_motion != null)
+            bool framed = (special && Trigger(AnimatorParams.Special)) || Trigger(AnimatorParams.Attack);
+            if (_motion != null && !framed)
             {
                 _motion.PlayAttack();
-                yield return new WaitForSeconds(0.12f);
             }
 
+            yield return new WaitForSeconds(0.12f);
             yield return AnimationManager.Instance.Lunge(Rect, _facesRight ? Vector2.right : Vector2.left);
+            Rect.anchoredPosition = _homePosition;
         }
 
         public IEnumerator PlayHit()
         {
-            if (_motion != null)
+            bool framed = Trigger(AnimatorParams.Hit);
+            if (_motion != null && !framed)
             {
                 _motion.PlayHit();
             }
@@ -136,11 +256,13 @@ namespace Lexoria.Characters
 
             AnimationManager.Instance.Run(AnimationManager.Instance.Flash(_image, new Color(1f, 0.35f, 0.35f, 1f), 0.3f));
             yield return AnimationManager.Instance.Shake(Rect, 20f, 0.3f);
+            Rect.anchoredPosition = _homePosition;
         }
 
         public IEnumerator PlayBuff(Color color)
         {
-            if (_motion != null)
+            bool framed = Trigger(AnimatorParams.Skill);
+            if (_motion != null && !framed)
             {
                 _motion.PlayCast();
             }
@@ -157,6 +279,14 @@ namespace Lexoria.Characters
         public IEnumerator PlayDefeat()
         {
             StopIdle();
+            bool framed = Trigger(AnimatorParams.Death);
+            if (_motion != null && !framed)
+            {
+                _motion.PlayDeath();
+            }
+
+            // Let the topple (or death clip) read before fading away.
+            yield return new WaitForSeconds(framed ? 0.8f : 0.45f);
             if (!AnimationManager.Exists)
             {
                 yield break;

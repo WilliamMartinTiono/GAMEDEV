@@ -20,6 +20,9 @@ namespace Lexoria.Characters
     {
         [SerializeField] private string _displayName = "Character";
         [SerializeField] private Sprite _sprite;
+
+        [Tooltip("Optional sprite-sheet animation (Lexoria > Build Animations fills this in).")]
+        [SerializeField] private RuntimeAnimatorController _animator;
         [SerializeField] private bool _isHero;
 
         [Min(1)]
@@ -39,6 +42,7 @@ namespace Lexoria.Characters
 
         public string DisplayName => _displayName;
         public Sprite Sprite => _sprite;
+        public RuntimeAnimatorController Animator => _animator;
         public bool IsHero => _isHero;
         public int MaxHp => _maxHp;
         public WordCategory GuardianCategory => _guardianCategory;

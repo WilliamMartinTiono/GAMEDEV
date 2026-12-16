@@ -55,6 +55,9 @@ namespace Lexoria.Battle
     {
         [SerializeField] private string _displayName = "Enemy";
         [SerializeField] private Sprite _sprite;
+
+        [Tooltip("Optional sprite-sheet animation (Lexoria > Build Animations fills this in).")]
+        [SerializeField] private RuntimeAnimatorController _animator;
         [SerializeField] private bool _isBoss;
 
         [Min(1)]
@@ -85,6 +88,7 @@ namespace Lexoria.Battle
 
         public string DisplayName => _displayName;
         public Sprite Sprite => _sprite;
+        public RuntimeAnimatorController Animator => _animator;
         public bool IsBoss => _isBoss;
         public int MaxHp => _maxHp;
         public int Attack => _attack;

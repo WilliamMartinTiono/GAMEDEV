@@ -374,6 +374,7 @@ namespace Lexoria.EditorTools
 
             Image intentPanel = EditorUI.Panel("IntentPanel", hudRoot, Palette.Ink);
             intentPanel.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-330f, -265f), new Vector2(380f, 58f));
+            EditorUI.Frame(intentPanel.transform, new Color(Palette.SealRed.r, Palette.SealRed.g, Palette.SealRed.b, 0.9f), 2f);
             Text intent = EditorUI.Label("Intent", intentPanel.transform, string.Empty, 28, Palette.Parchment, TextAnchor.MiddleCenter, FontStyle.Bold);
             intent.rectTransform.Stretch(4f);
             Text enemyStatus = EditorUI.Label("EnemyStatus", hudRoot, string.Empty, 22, Palette.TealLight);
@@ -392,6 +393,7 @@ namespace Lexoria.EditorTools
             RectTransform trayRect = EditorUI.Rect("WordTray", hudRoot).Center(new Vector2(0f, 337f), new Vector2(900f, 74f));
             Image trayBack = EditorUI.Panel("Backdrop", trayRect, new Color(0.08f, 0.06f, 0.12f, 0.6f));
             trayBack.rectTransform.Stretch(-6f);
+            EditorUI.Frame(trayBack.transform, new Color(Palette.Gold.r, Palette.Gold.g, Palette.Gold.b, 0.6f), 2f);
             RectTransform traySlots = EditorUI.Rect("Slots", trayRect).Stretch(3f);
             var tray = trayRect.gameObject.AddComponent<WordTray>();
             EditorUI.Wire(tray, "_slotRoot", traySlots);

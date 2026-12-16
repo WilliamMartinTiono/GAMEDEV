@@ -97,6 +97,10 @@ namespace Lexoria.EditorTools
 
             EditorUI.Wire(view, "_body", body);
             EditorUI.Wire(view, "_motion", motion);
+            var animator = sprite.gameObject.AddComponent<Animator>();
+            animator.enabled = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            EditorUI.Wire(view, "_animator", animator);
             EditorUI.Wire(view, "_image", sprite);
             EditorUI.Wire(view, "_shadow", shadow);
             EditorUI.Wire(view, "_aura", aura);
@@ -160,9 +164,7 @@ namespace Lexoria.EditorTools
             root.gameObject.tag = ProjectLayers.TagBoard;
             Image backdrop = EditorUI.Panel("Backdrop", root, new Color(0.08f, 0.06f, 0.12f, 0.72f));
             backdrop.rectTransform.Stretch();
-            Image frame = EditorUI.Panel("Frame", root, new Color(Palette.Gold.r, Palette.Gold.g, Palette.Gold.b, 0.35f));
-            frame.rectTransform.Stretch(-6f);
-            frame.transform.SetAsFirstSibling();
+            EditorUI.Frame(root, new Color(Palette.Gold.r, Palette.Gold.g, Palette.Gold.b, 0.85f), 6f);
             RectTransform tiles = EditorUI.Rect("Tiles", root).Center(Vector2.zero, Vector2.zero);
             var board = root.gameObject.AddComponent<PuzzleBoard>();
             EditorUI.Wire(board, "_tilePrefab", Load<LetterTile>(PrefabPaths.LetterTile));
@@ -191,7 +193,7 @@ namespace Lexoria.EditorTools
             frame.rectTransform.Stretch();
 
             // Dark track behind the fill so the empty heart outlines of the frame art do not show through.
-            Image fillBack = EditorUI.Panel("FillBack", root, new Color(0.1f, 0.05f, 0.07f, 1f));
+            Image fillBack = EditorUI.Image("FillBack", root, UiAssets.White, new Color(0.1f, 0.05f, 0.07f, 1f));
             fillBack.rectTransform.StretchAnchors(new Vector2(0.03f, 0.14f), new Vector2(0.97f, 0.86f));
             Image trail = EditorUI.Filled("Trail", root, Palette.HpTrail, Image.FillMethod.Horizontal);
             trail.rectTransform.StretchAnchors(new Vector2(0.045f, 0.2f), new Vector2(0.955f, 0.8f));
@@ -229,6 +231,7 @@ namespace Lexoria.EditorTools
             Image panel = EditorUI.Panel("WordDisplay", null, Palette.Ink);
             panel.rectTransform.Center(Vector2.zero, new Vector2(780f, 120f));
             var display = panel.gameObject.AddComponent<WordDisplay>();
+            EditorUI.Frame(panel.transform, new Color(Palette.Gold.r, Palette.Gold.g, Palette.Gold.b, 0.9f), 4f);
             Text word = EditorUI.Label("Word", panel.transform, "...", 56, Palette.Parchment, TextAnchor.MiddleCenter, FontStyle.Bold);
             word.rectTransform.Center(new Vector2(0f, 14f), new Vector2(760f, 70f));
             Text info = EditorUI.Label("Info", panel.transform, string.Empty, 24, Palette.Gold);

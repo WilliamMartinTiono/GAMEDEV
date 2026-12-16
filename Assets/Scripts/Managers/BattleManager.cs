@@ -76,6 +76,11 @@ namespace Lexoria.Managers
         private float _turnLimit;
         private float _timeLeft;
         private int _lastTickSecond;
+        private bool _phaseTwo;
+
+        private static readonly Color PraiseColor = new Color(1f, 0.92f, 0.55f, 1f);
+        private static readonly Color StreakColor = new Color(0.55f, 0.95f, 1f, 1f);
+        private static readonly Color ChargeColor = new Color(1f, 0.55f, 0.45f, 1f);
 
         private TurnManager Turns => TurnManager.Instance;
         private BoardManager Board => BoardManager.Instance;
@@ -123,7 +128,7 @@ namespace Lexoria.Managers
             _enemy.Changed += _ => RefreshCombatants();
             _ai = new EnemyAI(_enemyData, battle.BoardSeed != 0 ? new SeededRandom(battle.BoardSeed ^ 0x5bd1e995) : SeededRandom.FromTime());
 
-            _heroView.Setup(heroData.Sprite);
+            _heroView.Setup(heroData.Sprite, 1f, heroData.Animator);
             _heroView.StartIdle();
             _heroHp.Mode = HPBar.DisplayMode.Hearts;
             _heroHp.SetName(heroData.DisplayName);
@@ -133,7 +138,7 @@ namespace Lexoria.Managers
             _enemyView.gameObject.SetActive(!boss);
             _bossView.gameObject.SetActive(boss);
             _activeEnemyView = boss ? _bossView : _enemyView;
-            _activeEnemyView.Setup(_enemyData.Sprite, _enemyData.Scale);
+            _activeEnemyView.Setup(_enemyData.Sprite, _enemyData.Scale, _enemyData.Animator);
             _activeEnemyView.StartIdle();
             _enemyHp.Mode = HPBar.DisplayMode.Fill;
             _enemyHp.SetName(_enemyData.DisplayName);
@@ -168,7 +173,7 @@ namespace Lexoria.Managers
             _guardianIndex = 0;
             if (Guardian != null)
             {
-                _guardianView.Setup(Guardian.Sprite);
+                _guardianView.Setup(Guardian.Sprite, 1f, Guardian.Animator);
                 _guardianView.StartIdle();
                 _hud.SetGuardian(Guardian.DisplayName);
             }
@@ -218,13 +223,20 @@ namespace Lexoria.Managers
 
             Turns.ResetForBattle();
             _wordDisplay.ShowHint();
-            StartCoroutine(AnimationManager.Instance.SlideIn(_activeEnemyView.Rect, new Vector2(500f, 0f)));
+            StartCoroutine(EnemyEntrance());
             yield return Board.PlayIntro();
 
             _turnLimit = boss ? _bossTurnTimeLimit : _turnTimeLimit;
             _intent = _ai.ChooseIntent(1, _enemy);
             _ready = true;
             BeginPlayerTurn();
+        }
+
+        private IEnumerator EnemyEntrance()
+        {
+            _activeEnemyView.SetMoving(true);
+            yield return AnimationManager.Instance.SlideIn(_activeEnemyView.Rect, new Vector2(500f, 0f));
+            _activeEnemyView.SetMoving(false);
         }
 
         protected override void OnShutdown()
@@ -460,6 +472,38 @@ namespace Lexoria.Managers
             _wordDisplay.Show(word, WordDisplay.WordState.Valid, Loc.Format("battle.word.damage", total), CategoryText(category));
         }
 
+        /// <summary>Bookworm-style praise for long words.</summary>
+        private void ShowWordPraise(int letters, Vector3 boardCenter)
+        {
+            string key = letters >= 10 ? "praise.10" : letters >= 8 ? "praise.8" : letters >= 7 ? "praise.7" : letters >= 6 ? "praise.6" : letters >= 5 ? "praise.5" : null;
+            if (key == null)
+            {
+                return;
+            }
+
+            float scale = Mathf.Lerp(1.2f, 2.1f, (letters - 5) / 5f);
+            EffectManager.Instance.Callout(boardCenter, Loc.Get(key), PraiseColor, scale);
+            if (letters >= 7)
+            {
+                EffectManager.Instance.Flash(new Color(1f, 0.95f, 0.7f, 0.25f), 0.3f);
+            }
+        }
+
+        /// <summary>Bosses visibly change phase once, at half HP.</summary>
+        private IEnumerator CheckBossPhase()
+        {
+            if (_phaseTwo || !_enemyData.IsBoss || _enemy.IsDead || _enemy.Hp > _enemy.MaxHp / 2)
+            {
+                yield break;
+            }
+
+            _phaseTwo = true;
+            _hud.ShowBanner(Loc.Format("battle.phase", _enemyData.DisplayName));
+            EffectManager.Instance.Shake(22f, 0.5f);
+            EffectManager.Instance.Flash(new Color(CurseColor.r, CurseColor.g, CurseColor.b, 0.45f), 0.6f);
+            yield return _activeEnemyView.PlayPhaseTransition(CurseColor);
+        }
+
         private Sprite TraySprite(BoardTile tile)
         {
             ChapterData chapter = GameManager.Instance.CurrentChapter;
@@ -496,21 +540,34 @@ namespace Lexoria.Managers
             _wordDisplay.Show(submission.Word, WordDisplay.WordState.Valid, Loc.Format("battle.word.damage", result.Final + result.PounceDamage), CategoryText(category));
             PlaySfx(SfxId.ValidWord, 1f + 0.04f * cast.LetterCount);
 
+            EffectManager fx = EffectManager.Instance;
             Vector3 boardCenter = Board.SelectionCenterWorld(submission.Cells);
-            EffectManager.Instance.Burst(boardCenter, new Color(1f, 0.9f, 0.5f, 0.8f), 200f + 30f * cast.LetterCount);
+            Vector3 enemyPosition = _activeEnemyView.Rect.position;
+            fx.Burst(boardCenter, new Color(1f, 0.9f, 0.5f, 0.8f), 200f + 30f * cast.LetterCount);
+            fx.Sparks(boardCenter, PraiseColor, 6 + cast.LetterCount * 2, 420f + 30f * cast.LetterCount);
+            ShowWordPraise(cast.LetterCount, boardCenter);
+            if (_streak >= 2)
+            {
+                fx.Callout(_heroView.Rect.position, Loc.Format("battle.combo", _streak) + "!", StreakColor, 1.05f);
+            }
 
             Coroutine consume = StartCoroutine(Board.ConsumeSelection(submission));
+            fx.Stream(boardCenter, enemyPosition, result.Critical ? EffectManager.CritColor : PraiseColor, 6 + cast.LetterCount, 0.38f);
             yield return _heroView.PlayAttack();
 
-            Vector3 enemyPosition = _activeEnemyView.Rect.position;
             _enemy.LoseHp(result.Final);
-            PlaySfx(SfxId.Hit);
-            EffectManager.Instance.SpawnText(enemyPosition, result.Final.ToString(), result.Critical ? EffectManager.CritColor : EffectManager.DamageColor, result.Critical ? 1.5f : 1.15f);
-            EffectManager.Instance.Burst(enemyPosition, result.Critical ? EffectManager.CritColor : Color.white);
-            EffectManager.Instance.Shake(result.Critical ? 20f : 10f);
+            PlaySfx(SfxId.Hit, result.Critical ? 0.85f : 1f);
+            bool big = result.Critical || cast.LetterCount >= 7;
+            fx.HitPause(result.Critical ? 0.12f : cast.LetterCount >= 6 ? 0.08f : 0.05f);
+            fx.SpawnText(enemyPosition, result.Final.ToString(), result.Critical ? EffectManager.CritColor : EffectManager.DamageColor, result.Critical ? 1.7f : Mathf.Lerp(1.1f, 1.5f, (cast.LetterCount - 3) / 7f));
+            fx.Burst(enemyPosition, result.Critical ? EffectManager.CritColor : Color.white, big ? 380f : 260f);
+            fx.Sparks(enemyPosition, result.Critical ? EffectManager.CritColor : Color.white, big ? 22 : 12);
+            fx.Shake(result.Critical ? 24f : 8f + 2f * cast.LetterCount);
             if (result.Critical)
             {
-                EffectManager.Instance.SpawnText(enemyPosition, Loc.Get("battle.crit"), EffectManager.CritColor, 0.9f, new Vector2(0f, 130f));
+                fx.PunchZoom(1f);
+                fx.Flash(new Color(1f, 0.95f, 0.8f, 0.45f), 0.3f);
+                fx.SpawnText(enemyPosition, Loc.Get("battle.crit"), EffectManager.CritColor, 1.3f, new Vector2(0f, 140f));
             }
 
             if (result.Weakness)
@@ -519,6 +576,7 @@ namespace Lexoria.Managers
             }
 
             yield return _activeEnemyView.PlayHit();
+            yield return CheckBossPhase();
 
             if (result.PounceDamage > 0 && !_enemy.IsDead && guardian != null)
             {
@@ -627,9 +685,17 @@ namespace Lexoria.Managers
                 case EnemyActionType.HeavyAttack:
                 case EnemyActionType.Drain:
                 {
-                    yield return _activeEnemyView.PlayAttack();
+                    bool heavy = intent.Type == EnemyActionType.HeavyAttack;
+                    if (heavy)
+                    {
+                        EffectManager.Instance.SpawnText(enemyPosition, "!", EffectManager.CritColor, 1.6f, new Vector2(0f, 150f));
+                    }
+
+                    // Wind-up: the player sees the blow coming before it lands.
+                    yield return _activeEnemyView.PlayCharge(heavy ? 0.6f : 0.28f, heavy ? EffectManager.CritColor : ChargeColor);
+                    yield return _activeEnemyView.PlayAttack(heavy && _enemyData.IsBoss);
                     HitResult hit = _hero.TakeHit(intent.Amount);
-                    yield return ShowHeroHit(hit, heroPosition, intent.Type == EnemyActionType.HeavyAttack);
+                    yield return ShowHeroHit(hit, heroPosition, heavy);
                     if (intent.Type == EnemyActionType.Drain && hit.Dealt > 0)
                     {
                         int drained = _enemy.Heal(Mathf.CeilToInt(hit.Dealt * 0.5f));
@@ -643,6 +709,7 @@ namespace Lexoria.Managers
                 }
 
                 case EnemyActionType.Poison:
+                    yield return _activeEnemyView.PlayCharge(0.25f, PoisonColor);
                     yield return _activeEnemyView.PlayAttack();
                     _hero.Statuses.Add(StatusType.Poison, Mathf.Max(1, intent.Duration), intent.Amount);
                     _hero.NotifyChanged();
@@ -694,6 +761,8 @@ namespace Lexoria.Managers
             if (hit.Dealt > 0)
             {
                 PlaySfx(SfxId.HeroHurt);
+                EffectManager.Instance.HitPause(heavy ? 0.1f : 0.04f);
+                EffectManager.Instance.Sparks(heroPosition, EffectManager.HurtColor, heavy ? 18 : 10);
                 EffectManager.Instance.SpawnText(heroPosition, "-" + hit.Dealt, EffectManager.HurtColor, heavy ? 1.5f : 1.15f);
                 EffectManager.Instance.Flash(new Color(1f, 0f, 0f, heavy ? 0.35f : 0.2f));
                 EffectManager.Instance.Shake(heavy ? 22f : 12f);
@@ -732,9 +801,29 @@ namespace Lexoria.Managers
             Turns.EndBattle();
             UpdateBoardInput();
             _stats.Turns = Turns.TurnNumber;
+            _hud.HideTimer();
+            EffectManager fx = EffectManager.Instance;
+            Vector3 enemyPosition = _activeEnemyView.Rect.position;
+            fx.HitPause(0.18f);
+            fx.PunchZoom(1.2f);
+            fx.Shake(26f, 0.4f);
+            fx.Flash(new Color(1f, 1f, 1f, 0.5f), 0.4f);
+            yield return _activeEnemyView.PlayDefeat();
+            fx.Sparks(enemyPosition, PraiseColor, 30, 700f, 30f);
             PlaySfx(SfxId.Victory);
             _hud.ShowBanner(Loc.Get("victory.title"));
-            yield return _activeEnemyView.PlayDefeat();
+            _heroView.PlayVictory();
+            if (Guardian != null)
+            {
+                _guardianView.PlayVictory();
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                fx.Sparks(_heroView.Rect.position, i % 2 == 0 ? PraiseColor : StreakColor, 14, 650f);
+                yield return new WaitForSeconds(0.25f);
+            }
+
             yield return new WaitForSeconds(_endDelay);
             GameManager.Instance.ReportBattleWon(_stats, _hero.Hp);
         }
@@ -744,8 +833,12 @@ namespace Lexoria.Managers
             Turns.EndBattle();
             UpdateBoardInput();
             _stats.Turns = Turns.TurnNumber;
+            _hud.HideTimer();
             PlaySfx(SfxId.Defeat);
+            EffectManager.Instance.HitPause(0.15f);
+            EffectManager.Instance.Flash(new Color(0.25f, 0f, 0.05f, 0.6f), 1.2f);
             _hud.ShowBanner(Loc.Get("gameover.title"));
+            _activeEnemyView.PlayVictory();
             yield return _heroView.PlayDefeat();
             yield return new WaitForSeconds(_endDelay);
             GameManager.Instance.ReportBattleLost(_stats);
@@ -851,7 +944,7 @@ namespace Lexoria.Managers
             _swapUsed = true;
             _guardianIndex = index;
             CharacterData guardian = Guardian;
-            _guardianView.Setup(guardian.Sprite);
+            _guardianView.Setup(guardian.Sprite, 1f, guardian.Animator);
             _guardianView.StartIdle();
             StartCoroutine(AnimationManager.Instance.SlideIn(_guardianView.Rect, new Vector2(-200f, 0f), 0.35f));
             _hud.SetGuardian(guardian.DisplayName);

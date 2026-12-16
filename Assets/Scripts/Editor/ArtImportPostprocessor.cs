@@ -28,8 +28,9 @@ namespace Lexoria.EditorTools
     /// <summary>Per-folder texture settings.</summary>
     internal readonly struct ArtImportRule
     {
-        private ArtImportRule(SpriteImportMode mode, float pixelsPerUnit, int maxSize, TextureImporterCompression compression, bool mipmaps = false)
+        private ArtImportRule(SpriteImportMode mode, float pixelsPerUnit, int maxSize, TextureImporterCompression compression, bool mipmaps = false, bool pixelArt = false)
         {
+            PixelArt = pixelArt;
             Mipmaps = mipmaps;
             Mode = mode;
             PixelsPerUnit = pixelsPerUnit;
@@ -45,8 +46,23 @@ namespace Lexoria.EditorTools
         /// <summary>Art drawn far below its source size gets mipmaps so it stays sharp instead of shimmering.</summary>
         public bool Mipmaps { get; }
 
+        /// <summary>Sprite-sheet animation frames: crisp point filtering, no compression.</summary>
+        public bool PixelArt { get; }
+
+        private FilterMode Filter => PixelArt ? FilterMode.Point : Mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear;
+
         public static ArtImportRule For(string path)
         {
+            if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Animations/"))
+            {
+                return new ArtImportRule(SpriteImportMode.Multiple, 100f, 8192, TextureImporterCompression.Uncompressed, false, true);
+            }
+
+            if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "UI/Generated/"))
+            {
+                return new ArtImportRule(SpriteImportMode.Single, 100f, 256, TextureImporterCompression.Uncompressed);
+            }
+
             if (path.StartsWith(ArtImportPostprocessor.ArtRoot + "Tiles/"))
             {
                 return new ArtImportRule(SpriteImportMode.Multiple, 330f, 2048, TextureImporterCompression.CompressedHQ, true);
@@ -79,7 +95,7 @@ namespace Lexoria.EditorTools
                 && importer.maxTextureSize == MaxSize
                 && importer.textureCompression == Compression
                 && importer.mipmapEnabled == Mipmaps
-                && importer.filterMode == (Mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear);
+                && importer.filterMode == Filter;
         }
 
         public void Apply(TextureImporter importer)
@@ -88,7 +104,7 @@ namespace Lexoria.EditorTools
             importer.spriteImportMode = Mode;
             importer.spritePixelsPerUnit = PixelsPerUnit;
             importer.mipmapEnabled = Mipmaps;
-            importer.filterMode = Mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear;
+            importer.filterMode = Filter;
             importer.anisoLevel = Mipmaps ? 4 : 1;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.alphaIsTransparency = importer.DoesSourceTextureHaveAlpha();

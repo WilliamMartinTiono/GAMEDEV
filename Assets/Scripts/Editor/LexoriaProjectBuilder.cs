@@ -23,7 +23,7 @@ namespace Lexoria.EditorTools
         /// Raise this whenever generated scenes or prefabs change, so a project
         /// that pulls new scripts rebuilds them automatically.
         /// </summary>
-        public const int LayoutVersion = 4;
+        public const int LayoutVersion = 5;
 
         private const string VersionFile = "Library/LexoriaLayoutVersion.txt";
 
@@ -128,6 +128,9 @@ namespace Lexoria.EditorTools
                 var existingManagers = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPaths.Managers);
                 GameDatabase database = DataBuilder.BuildAll(existingManagers);
 
+                Progress("Sprite animations", 0.45f);
+                AnimationBuilder.BuildAll();
+
                 Progress("Prefabs", 0.5f);
                 PrefabBuilder.BuildAll();
                 GameObject managers = PrefabBuilder.BuildManagers(database);
@@ -201,7 +204,7 @@ namespace Lexoria.EditorTools
         private static readonly HashSet<string> Optional = new HashSet<string>
         {
             "_aura", "_sealsLabel", "_menuMusic", "_battleMusic", "_bossMusic", "_backgroundOverride",
-            "_item", "_spinner", "_bossImage", "_versionLabel", "_titleBlock", "_sprite", "_tilePrefab_optional"
+            "_item", "_spinner", "_bossImage", "_versionLabel", "_titleBlock", "_sprite", "_tilePrefab_optional", "_animator"
         };
 
         public static int Run()

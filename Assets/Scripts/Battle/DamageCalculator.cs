@@ -68,8 +68,11 @@ namespace Lexoria.Battle
                     return 2f;
                 case 7:
                     return 2.5f;
-                default:
+                case 8:
                     return 3f;
+                default:
+                    // Long words keep paying off: +0.5 per extra letter, up to x5 at 12+.
+                    return Math.Min(5f, 3f + 0.5f * (letterCount - 8));
             }
         }
 

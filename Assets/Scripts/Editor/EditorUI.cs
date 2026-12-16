@@ -29,6 +29,8 @@ namespace Lexoria.EditorTools
         public const string FontPath = "Assets/Fonts/Marcellus-Regular.ttf";
         public const string WhitePath = "Assets/Art/UI/Generated/White.png";
         public const string GlowPath = "Assets/Art/Effects/Glow.png";
+        public const string PanelRoundPath = "Assets/Art/UI/Generated/PanelRound.png";
+        public const string PanelFramePath = "Assets/Art/UI/Generated/PanelFrame.png";
 
         private static Font _font;
 
@@ -50,7 +52,11 @@ namespace Lexoria.EditorTools
             }
         }
 
-        public static Sprite Panel => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        /// <summary>Rounded fantasy panel (falls back to Unity's built-in sprite before the first build).</summary>
+        public static Sprite Panel => AssetDatabase.LoadAssetAtPath<Sprite>(PanelRoundPath) ?? AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+
+        /// <summary>Gold ornamental ring for important panels and buttons.</summary>
+        public static Sprite Frame => AssetDatabase.LoadAssetAtPath<Sprite>(PanelFramePath);
         public static Sprite Background => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
         public static Sprite Knob => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
         public static Sprite White => AssetDatabase.LoadAssetAtPath<Sprite>(WhitePath);
@@ -128,6 +134,19 @@ namespace Lexoria.EditorTools
             return Image(name, parent, UiAssets.Panel, color, raycast);
         }
 
+        /// <summary>Adds a gold rim around a panel (drawn on top, ignores clicks).</summary>
+        public static Image Frame(Transform panel, Color color, float outset = 3f)
+        {
+            if (UiAssets.Frame == null)
+            {
+                return null;
+            }
+
+            Image frame = Image("Rim", panel, UiAssets.Frame, color);
+            frame.rectTransform.Stretch(-outset);
+            return frame;
+        }
+
         public static Image Picture(string name, Transform parent, Sprite sprite)
         {
             Image image = Image(name, parent, sprite, Color.white);
@@ -190,6 +209,7 @@ namespace Lexoria.EditorTools
             colors.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.7f);
             button.colors = colors;
             background.gameObject.AddComponent<UIButtonSound>();
+            Frame(background.transform, primary ? new Color(1f, 0.95f, 0.75f, 0.9f) : new Color(Palette.Gold.r, Palette.Gold.g, Palette.Gold.b, 0.75f), 2f);
 
             Color textColor = primary ? new Color(0.16f, 0.11f, 0.06f, 1f) : Palette.Parchment;
             label = string.IsNullOrEmpty(labelKey)
