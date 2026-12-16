@@ -1,6 +1,7 @@
 using Lexoria.Characters;
 using Lexoria.Managers;
 using Lexoria.Puzzle;
+using Lexoria.Story;
 using Lexoria.UI;
 using Lexoria.Utilities;
 using UnityEditor;
@@ -318,6 +319,12 @@ namespace Lexoria.EditorTools
             Image vignette = EditorUI.Image("Vignette", world, null, new Color(0.02f, 0.01f, 0.05f, 0.3f));
             vignette.rectTransform.Stretch();
 
+            RectTransform motes = EditorUI.Rect("Motes", world).Stretch();
+            var ambience = world.gameObject.AddComponent<BattleAmbience>();
+            EditorUI.Wire(ambience, "_background", background.rectTransform);
+            EditorUI.Wire(ambience, "_motesRoot", motes);
+            EditorUI.Wire(ambience, "_moteSprite", UiAssets.Glow);
+
             RectTransform stage = EditorUI.Rect("Stage", world).Stretch();
             RectTransform heroAnchor = EditorUI.Rect("HeroAnchor", stage).Place(new Vector2(0f, 0.5f), new Vector2(330f, 10f), Vector2.zero);
             CharacterView guardian = Spawn<CharacterView>(PrefabPaths.Companion, heroAnchor, "Guardian");
@@ -433,6 +440,7 @@ namespace Lexoria.EditorTools
             RectTransform effects = EditorUI.Rect("Effects", canvas).Stretch();
             Image flash = EditorUI.Image("Flash", canvas, null, new Color(1f, 1f, 1f, 0f));
             flash.rectTransform.Stretch();
+            StoryPlayer story = BuildStoryPlayer(canvas);
             PauseMenu pauseMenu = Spawn<PauseMenu>(PrefabPaths.PauseMenu, canvas, "PauseMenu");
 
             EditorUI.Wire(hud, "_stageLabel", stageLabel);
@@ -483,7 +491,61 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(battle, "_hud", hud);
             EditorUI.WireArray(battle, "_skillButtons", skills);
             EditorUI.Wire(battle, "_pauseMenu", pauseMenu);
+            EditorUI.Wire(battle, "_story", story);
+            EditorUI.Wire(battle, "_ambience", ambience);
             SaveScene(SceneNames.Battle);
+        }
+
+        /// <summary>Dialogue overlay: portraits, framed text box, name plate, continue hint and Skip.</summary>
+        private static StoryPlayer BuildStoryPlayer(RectTransform canvas)
+        {
+            RectTransform root = EditorUI.Rect("Story", canvas).Stretch();
+            var group = root.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            var player = root.gameObject.AddComponent<StoryPlayer>();
+
+            Image dim = EditorUI.Image("Dim", root, UiAssets.White, new Color(0.02f, 0.01f, 0.05f, 0.62f), true);
+            dim.rectTransform.Stretch();
+
+            Image left = EditorUI.Picture("LeftPortrait", root, null);
+            left.rectTransform.Place(new Vector2(0f, 0f), new Vector2(360f, 560f), new Vector2(560f, 560f));
+            Image right = EditorUI.Picture("RightPortrait", root, null);
+            right.rectTransform.Place(new Vector2(1f, 0f), new Vector2(-360f, 560f), new Vector2(560f, 560f));
+
+            Image box = EditorUI.Panel("Box", root, new Color(0.09f, 0.07f, 0.15f, 0.94f));
+            box.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 160f), new Vector2(1500f, 250f));
+            EditorUI.Frame(box.transform, new Color(Palette.Gold.r, Palette.Gold.g, Palette.Gold.b, 0.95f), 4f);
+
+            Image plate = EditorUI.Panel("NamePlate", box.transform, Palette.Gold);
+            plate.rectTransform.Place(new Vector2(0f, 1f), new Vector2(210f, 6f), new Vector2(340f, 60f));
+            Text name = EditorUI.Label("Name", plate.transform, string.Empty, 34, new Color(0.16f, 0.11f, 0.06f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold, false);
+            name.rectTransform.Stretch(6f);
+
+            Text body = EditorUI.Label("Body", box.transform, string.Empty, 36, Palette.Parchment, TextAnchor.UpperLeft);
+            body.rectTransform.Stretch();
+            body.rectTransform.offsetMin = new Vector2(48f, 44f);
+            body.rectTransform.offsetMax = new Vector2(-48f, -50f);
+            body.horizontalOverflow = HorizontalWrapMode.Wrap;
+            body.verticalOverflow = VerticalWrapMode.Overflow;
+            body.lineSpacing = 1.1f;
+
+            Text hint = EditorUI.LocLabel("Continue", box.transform, "story.continue", 24, Palette.Gold, TextAnchor.MiddleRight);
+            hint.rectTransform.Place(new Vector2(1f, 0f), new Vector2(-190f, 26f), new Vector2(340f, 34f));
+
+            Button skip = EditorUI.Button("SkipButton", root, "story.skip", Vector2.zero, new Vector2(200f, 64f), false);
+            ((RectTransform)skip.transform).Place(new Vector2(1f, 1f), new Vector2(-170f, -60f), new Vector2(200f, 64f));
+
+            EditorUI.Wire(player, "_group", group);
+            EditorUI.Wire(player, "_leftPortrait", left);
+            EditorUI.Wire(player, "_rightPortrait", right);
+            EditorUI.Wire(player, "_nameLabel", name);
+            EditorUI.Wire(player, "_namePlate", plate.gameObject);
+            EditorUI.Wire(player, "_bodyLabel", body);
+            EditorUI.Wire(player, "_continueHint", hint);
+            EditorUI.Wire(player, "_skipButton", skip);
+            return player;
         }
 
         // ---------------- Victory ----------------

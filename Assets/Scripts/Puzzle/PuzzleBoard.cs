@@ -19,6 +19,10 @@ namespace Lexoria.Puzzle
         [Min(0f)]
         [SerializeField] private float _spacing = 10f;
 
+        [Tooltip("Gap between the outer tiles and the board frame.")]
+        [Min(0f)]
+        [SerializeField] private float _margin = 10f;
+
         private LetterTile[,] _views;
         private Canvas _canvas;
 
@@ -37,6 +41,7 @@ namespace Lexoria.Puzzle
             Clear();
             Columns = columns;
             Rows = rows;
+            FitToFrame();
             _views = new LetterTile[columns, rows];
             for (int c = 0; c < columns; c++)
             {
@@ -49,6 +54,19 @@ namespace Lexoria.Puzzle
                     _views[c, r] = view;
                 }
             }
+        }
+
+        /// <summary>
+        /// Bigger boards shrink the whole tile layer so the grid always fits the
+        /// frame; tiles keep their designed proportions.
+        /// </summary>
+        private void FitToFrame()
+        {
+            var frame = (RectTransform)transform;
+            float available = Mathf.Min(frame.rect.width, frame.rect.height) - 2f * _margin;
+            float needed = Mathf.Max(Columns, Rows) * Pitch - _spacing;
+            float scale = available > 0f && needed > available ? available / needed : 1f;
+            TileRoot.localScale = new Vector3(scale, scale, 1f);
         }
 
         private void Clear()

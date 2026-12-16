@@ -266,7 +266,7 @@ namespace Lexoria.Characters
 
             // Death: topple back and sag, then hold.
             float d = t - _deathStart;
-            if (d >= 0f)
+            if (_deathStart > NoEvent && d >= 0f)
             {
                 float k = Mathf.Clamp01(d / 0.45f);
                 float eased = k * k * (3f - 2f * k);

@@ -13,6 +13,8 @@ namespace Lexoria.Battle
         public bool HasHardLetter;
         public int AmberCount;
         public int CursedCount;
+        public int RubyCount;
+        public int EmeraldCount;
         public WordCategory Category;
     }
 
@@ -33,7 +35,7 @@ namespace Lexoria.Battle
     /// <summary>
     /// Word damage rules:
     /// base = letter values x length multiplier x 3 (CAT 12, STONE 23, FOREST 42);
-    /// then Category Spark x1.15, critical x1.5 (J, K, Qu, X, Z), Amber +25% each,
+    /// then Category Spark x1.15, critical x1.5 (J, K, Qu, X, Z), Amber +25% each, Ruby +50% each,
     /// cursed tiles x0.75 each, Ink Streak +20% per step after the first (max x2),
     /// boss weakness x1.5; the combined multiplier is capped at x6; armour is
     /// subtracted last and a valid word always deals at least 1.
@@ -45,6 +47,8 @@ namespace Lexoria.Battle
         public const float CriticalMultiplier = 1.5f;
         public const float AmberBonusPerGem = 0.25f;
         public const float CursedPenaltyPerTile = 0.75f;
+        public const float RubyBonusPerGem = 0.5f;
+        public const float EmeraldHealShare = 0.08f;
         public const float ComboStepBonus = 0.2f;
         public const float ComboMax = 2f;
         public const float WeaknessMultiplier = 1.5f;
@@ -125,6 +129,11 @@ namespace Lexoria.Battle
             if (cast.AmberCount > 0)
             {
                 multiplier *= 1f + AmberBonusPerGem * cast.AmberCount;
+            }
+
+            if (cast.RubyCount > 0)
+            {
+                multiplier *= 1f + RubyBonusPerGem * cast.RubyCount;
             }
 
             if (cast.CursedCount > 0)

@@ -27,6 +27,9 @@ namespace Lexoria.Managers
         /// <summary>Enter / numpad Enter: attack with the current word.</summary>
         public bool SubmitPressed => GameplayEnabled && ReadSubmitPressed();
 
+        /// <summary>Space: continue dialogue.</summary>
+        public bool AdvancePressed => ReadAdvancePressed();
+
         /// <summary>Backspace: take back the last letter.</summary>
         public bool BackspacePressed => GameplayEnabled && ReadBackspacePressed();
 
@@ -128,6 +131,12 @@ namespace Lexoria.Managers
             return keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame);
         }
 
+        private static bool ReadAdvancePressed()
+        {
+            Keyboard keyboard = Keyboard.current;
+            return keyboard != null && keyboard.spaceKey.wasPressedThisFrame;
+        }
+
         private static bool ReadBackspacePressed()
         {
             Keyboard keyboard = Keyboard.current;
@@ -209,6 +218,11 @@ namespace Lexoria.Managers
         private static bool ReadSubmitPressed()
         {
             return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+        }
+
+        private static bool ReadAdvancePressed()
+        {
+            return Input.GetKeyDown(KeyCode.Space);
         }
 
         private static bool ReadBackspacePressed()

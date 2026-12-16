@@ -93,6 +93,18 @@ namespace Lexoria.Puzzle
                     tint = CursedTint;
                     badge = "-";
                     break;
+                case TileModifier.Locked:
+                    tint = LockedTint;
+                    badge = Tile.LockTurns > 0 ? Tile.LockTurns.ToString() : "X";
+                    break;
+                case TileModifier.Emerald:
+                    tint = EmeraldTint;
+                    badge = "+";
+                    break;
+                case TileModifier.Ruby:
+                    tint = RubyTint;
+                    badge = "+";
+                    break;
             }
 
             _tint = tint;
@@ -101,12 +113,33 @@ namespace Lexoria.Puzzle
             if (_modifierBadge != null)
             {
                 _modifierBadge.gameObject.SetActive(Tile.Modifier != TileModifier.None);
-                _modifierBadge.color = Tile.Modifier == TileModifier.Amber ? new Color(0.95f, 0.6f, 0.1f, 1f) : new Color(0.45f, 0.2f, 0.6f, 1f);
+                _modifierBadge.color = BadgeColor(Tile.Modifier);
             }
 
             if (_modifierLabel != null)
             {
                 _modifierLabel.text = badge;
+            }
+        }
+
+        private static readonly Color LockedTint = new Color(0.5f, 0.62f, 0.78f, 1f);
+        private static readonly Color EmeraldTint = new Color(0.62f, 1f, 0.7f, 1f);
+        private static readonly Color RubyTint = new Color(1f, 0.6f, 0.6f, 1f);
+
+        private static Color BadgeColor(TileModifier modifier)
+        {
+            switch (modifier)
+            {
+                case TileModifier.Amber:
+                    return new Color(0.95f, 0.6f, 0.1f, 1f);
+                case TileModifier.Emerald:
+                    return new Color(0.15f, 0.75f, 0.35f, 1f);
+                case TileModifier.Ruby:
+                    return new Color(0.85f, 0.15f, 0.2f, 1f);
+                case TileModifier.Locked:
+                    return new Color(0.35f, 0.5f, 0.75f, 1f);
+                default:
+                    return new Color(0.45f, 0.2f, 0.6f, 1f);
             }
         }
 
@@ -121,7 +154,23 @@ namespace Lexoria.Puzzle
             }
 
             ApplyTint();
-            SetScale(selected ? 0.9f : 1f, 0.08f);
+            SetScale(TargetScale, 0.08f);
+        }
+
+        private bool _hover;
+
+        private float TargetScale => _selected ? 0.9f : _hover ? 1.08f : 1f;
+
+        /// <summary>Mouse-over lift so the player sees which letter a click will take.</summary>
+        public void SetHover(bool hover)
+        {
+            if (_hover == hover)
+            {
+                return;
+            }
+
+            _hover = hover;
+            SetScale(TargetScale, 0.08f);
         }
 
         private void ApplyTint()

@@ -8,8 +8,21 @@ namespace Lexoria.Puzzle
     public enum TileModifier
     {
         None = 0,
+
+        /// <summary>Gem from 5-letter words or Wild Roar: +25% damage.</summary>
         Amber = 1,
-        Cursed = 2
+
+        /// <summary>Enemy Ink Blot: -25% damage.</summary>
+        Cursed = 2,
+
+        /// <summary>Locked by an enemy: cannot be used until it thaws.</summary>
+        Locked = 3,
+
+        /// <summary>Gem from 6-letter words: heals when used.</summary>
+        Emerald = 4,
+
+        /// <summary>Gem from 7+ letter words: +50% damage.</summary>
+        Ruby = 5
     }
 
     /// <summary>A letter on the board. Ids are unique per board for view mapping.</summary>
@@ -24,6 +37,12 @@ namespace Lexoria.Puzzle
         public int Id { get; }
         public TileData Data { get; set; }
         public TileModifier Modifier { get; set; }
+
+        /// <summary>Enemy turns left before a Locked tile opens again.</summary>
+        public int LockTurns { get; set; }
+
+        public bool IsLocked => Modifier == TileModifier.Locked;
+        public bool IsGem => Modifier == TileModifier.Amber || Modifier == TileModifier.Emerald || Modifier == TileModifier.Ruby;
     }
 
     /// <summary>A tile that fell from one cell to another during gravity.</summary>
@@ -302,6 +321,23 @@ namespace Lexoria.Puzzle
             }
 
             return cleared;
+        }
+
+        /// <summary>Counts down every lock; returns the tiles that opened this turn.</summary>
+        public List<BoardTile> TickLocks()
+        {
+            var opened = new List<BoardTile>();
+            foreach (BoardTile tile in _cells)
+            {
+                if (tile != null && tile.IsLocked && --tile.LockTurns <= 0)
+                {
+                    tile.Modifier = TileModifier.None;
+                    tile.LockTurns = 0;
+                    opened.Add(tile);
+                }
+            }
+
+            return opened;
         }
 
         public Vector2Int FindCell(BoardTile tile)

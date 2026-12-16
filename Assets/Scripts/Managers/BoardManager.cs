@@ -38,6 +38,14 @@ namespace Lexoria.Managers
                 {
                     cast.CursedCount++;
                 }
+                else if (tile.Modifier == TileModifier.Ruby)
+                {
+                    cast.RubyCount++;
+                }
+                else if (tile.Modifier == TileModifier.Emerald)
+                {
+                    cast.EmeraldCount++;
+                }
             }
 
             return cast;
@@ -94,6 +102,12 @@ namespace Lexoria.Managers
         public void Initialize(ChapterData chapter, IReadOnlyList<TileData> tiles, int seed)
         {
             _chapter = chapter;
+            if (chapter != null)
+            {
+                _columns = chapter.BoardSize;
+                _rows = chapter.BoardSize;
+            }
+
             _random = seed != 0 ? new SeededRandom(seed) : SeededRandom.FromTime();
             int minimumVowels = Mathf.CeilToInt(_columns * _rows * _minimumVowelShare);
             _model = new BoardModel(_columns, _rows, new LetterBag(tiles), _random, minimumVowels);
@@ -136,15 +150,43 @@ namespace Lexoria.Managers
 
         // ---------------- Input ----------------
 
+        private Vector2Int _hoverCell = new Vector2Int(-1, -1);
+
+        private void UpdateHover(InputManager input)
+        {
+            Vector2Int cell = new Vector2Int(-1, -1);
+            if (input != null && !IsBusy && InputEnabled && _board.TryGetCell(input.PointerPosition, 0.5f, out Vector2Int hovered))
+            {
+                cell = hovered;
+            }
+
+            if (cell == _hoverCell)
+            {
+                return;
+            }
+
+            if (_hoverCell.x >= 0 && _hoverCell.x < _columns && _hoverCell.y >= 0 && _hoverCell.y < _rows)
+            {
+                _board.GetView(_hoverCell).SetHover(false);
+            }
+
+            _hoverCell = cell;
+            if (cell.x >= 0)
+            {
+                _board.GetView(cell).SetHover(true);
+            }
+        }
+
         private void Update()
         {
-            if (_model == null || IsBusy || !InputEnabled)
+            if (_model == null)
             {
                 return;
             }
 
             InputManager input = InputManager.Instance;
-            if (input == null)
+            UpdateHover(input);
+            if (IsBusy || !InputEnabled || input == null)
             {
                 return;
             }
@@ -152,7 +194,15 @@ namespace Lexoria.Managers
             if (input.PointerDown && _board.TryGetCell(input.PointerPosition, 0.48f, out Vector2Int cell))
             {
                 _quTyped = false;
-                SelectionChange change = _selection.Toggle(cell, _model.Get(cell));
+                BoardTile clicked = _model.Get(cell);
+                if (clicked != null && clicked.IsLocked && !_selection.Contains(cell))
+                {
+                    _board.GetView(cell).PlayShake();
+                    PlaySfx(SfxId.InvalidWord, 1.3f);
+                    return;
+                }
+
+                SelectionChange change = _selection.Toggle(cell, clicked);
                 if (change != SelectionChange.None)
                 {
                     OnSelectionChanged(change == SelectionChange.Added);
@@ -208,12 +258,12 @@ namespace Lexoria.Managers
                 {
                     var cell = new Vector2Int(c, r);
                     BoardTile tile = _model[c, r];
-                    if (tile == null || _selection.Contains(cell) || string.IsNullOrEmpty(tile.Data.Letter) || char.ToLowerInvariant(tile.Data.Letter[0]) != letter)
+                    if (tile == null || tile.IsLocked || _selection.Contains(cell) || string.IsNullOrEmpty(tile.Data.Letter) || char.ToLowerInvariant(tile.Data.Letter[0]) != letter)
                     {
                         continue;
                     }
 
-                    int score = tile.Modifier == TileModifier.Amber ? 2 : tile.Modifier == TileModifier.Cursed ? 0 : 1;
+                    int score = tile.IsGem ? 2 : tile.Modifier == TileModifier.Cursed ? 0 : 1;
                     if (score > bestScore)
                     {
                         bestScore = score;
@@ -372,6 +422,15 @@ namespace Lexoria.Managers
             }
 
             _model.Collapse(submission.Cells, _moves, _spawns);
+            CreatedGem = null;
+            TileModifier gem = GemForLength(submission.LetterCount);
+            if (gem != TileModifier.None && _spawns.Count > 0)
+            {
+                // Bookworm-style reward: long words leave a gem tile behind.
+                BoardTile reward = _spawns[_random.NextInt(0, _spawns.Count)].Tile;
+                reward.Modifier = gem;
+                CreatedGem = reward;
+            }
             var spawnStart = new Dictionary<int, int>();
             foreach (TileSpawn spawn in _spawns)
             {
@@ -418,6 +477,40 @@ namespace Lexoria.Managers
             IsBusy = false;
         }
 
+        /// <summary>The gem tile the last word created, or null.</summary>
+        public BoardTile CreatedGem { get; private set; }
+
+        public static TileModifier GemForLength(int letters)
+        {
+            return letters >= 7 ? TileModifier.Ruby : letters == 6 ? TileModifier.Emerald : letters == 5 ? TileModifier.Amber : TileModifier.None;
+        }
+
+        public Vector3 TileWorldPosition(BoardTile tile)
+        {
+            Vector2Int cell = _model.FindCell(tile);
+            return cell.x >= 0 ? _board.CellWorldPosition(cell) : _board.TileRoot.position;
+        }
+
+        /// <summary>Counts down locks at the end of a round and opens the expired ones.</summary>
+        public int TickLocks()
+        {
+            List<BoardTile> opened = _model.TickLocks();
+            for (int c = 0; c < _columns; c++)
+            {
+                for (int r = 0; r < _rows; r++)
+                {
+                    LetterTile view = _board.GetView(new Vector2Int(c, r));
+                    view.RefreshModifier();
+                    if (opened.Contains(view.Tile))
+                    {
+                        view.PlayPop();
+                    }
+                }
+            }
+
+            return opened.Count;
+        }
+
         /// <summary>Shift Compass: redraws every letter with extra vowels.</summary>
         public IEnumerator Reroll(int extraVowels)
         {
@@ -450,11 +543,12 @@ namespace Lexoria.Managers
         }
 
         /// <summary>Marks random tiles (Amber from Wild Roar, Cursed from enemy Ink Blots).</summary>
-        public List<BoardTile> ApplyModifier(TileModifier modifier, int count)
+        public List<BoardTile> ApplyModifier(TileModifier modifier, int count, int lockTurns = 2)
         {
             List<BoardTile> changed = _model.ApplyModifierToRandom(modifier, count);
             foreach (BoardTile tile in changed)
             {
+                tile.LockTurns = modifier == TileModifier.Locked ? Mathf.Max(1, lockTurns) : 0;
                 Vector2Int cell = _model.FindCell(tile);
                 LetterTile view = _board.GetView(cell);
                 view.RefreshModifier();
@@ -464,10 +558,10 @@ namespace Lexoria.Managers
             return changed;
         }
 
-        /// <summary>Prism Cleanse: removes every curse. Returns how many tiles were cleansed.</summary>
+        /// <summary>Prism Cleanse: removes every curse and lock. Returns how many tiles were cleansed.</summary>
         public int Cleanse()
         {
-            int cleared = _model.ClearModifier(TileModifier.Cursed);
+            int cleared = _model.ClearModifier(TileModifier.Cursed) + _model.ClearModifier(TileModifier.Locked);
             if (cleared > 0)
             {
                 for (int c = 0; c < _columns; c++)

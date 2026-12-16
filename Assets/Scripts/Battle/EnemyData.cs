@@ -13,7 +13,10 @@ namespace Lexoria.Battle
         Curse = 3,
         Heal = 4,
         Guard = 5,
-        Drain = 6
+        Drain = 6,
+
+        /// <summary>Locks Power tiles for Duration enemy turns.</summary>
+        Lock = 7
     }
 
     /// <summary>One entry of an enemy's move pool.</summary>

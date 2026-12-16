@@ -109,6 +109,13 @@ namespace Lexoria.Utilities
             { "intent.guard", new[] { "Guard +{0}", "Bertahan +{0}" } },
             { "intent.drain", new[] { "Drain {0}", "Sedot {0}" } },
             { "intent.stunned", new[] { "Stunned", "Terkena Stun" } },
+            { "intent.lock", new[] { "Lock {0} tiles", "Kunci {0} ubin" } },
+            { "story.continue", new[] { "Click / Enter to continue", "Klik / Enter untuk lanjut" } },
+            { "story.skip", new[] { "Skip", "Lewati" } },
+            { "battle.locked", new[] { "Tiles locked!", "Ubin terkunci!" } },
+            { "gem.amber", new[] { "Amber gem!", "Permata Amber!" } },
+            { "gem.emerald", new[] { "Emerald gem!", "Permata Zamrud!" } },
+            { "gem.ruby", new[] { "Ruby gem!", "Permata Rubi!" } },
 
             // Statuses
             { "status.poison", new[] { "Poison", "Racun" } },

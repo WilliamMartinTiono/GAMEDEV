@@ -24,6 +24,10 @@ namespace Lexoria.Battle
 
         [SerializeField] private Color _accent = Color.white;
 
+        [Tooltip("Letter grid size (columns = rows). Later chapters use a bigger board.")]
+        [Range(3, 6)]
+        [SerializeField] private int _boardSize = 4;
+
         public int Number => _number;
         public string TitleKey => _titleKey;
         public Sprite Background => _background;
@@ -31,6 +35,13 @@ namespace Lexoria.Battle
         public IReadOnlyList<BattleData> Battles => _battles;
         public float HealOnWin => _healOnWin;
         public Color Accent => _accent;
+        public int BoardSize => Mathf.Clamp(_boardSize, 3, 6);
+
+        /// <summary>Board grows with the story: 4x4 for chapters 1-2, 5x5 from chapter 3.</summary>
+        public static int DefaultBoardSize(int chapterNumber)
+        {
+            return chapterNumber >= 3 ? 5 : 4;
+        }
 
         public Sprite GetLetterSprite(int index)
         {
@@ -56,6 +67,7 @@ namespace Lexoria.Battle
 #if UNITY_EDITOR
         public void EditorSetup(int number, string titleKey, Sprite background, Sprite[] letters, List<BattleData> battles, float healOnWin, Color accent)
         {
+            _boardSize = DefaultBoardSize(number);
             _number = number;
             _titleKey = titleKey;
             _background = background;

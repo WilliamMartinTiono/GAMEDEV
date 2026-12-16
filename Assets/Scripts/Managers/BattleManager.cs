@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Lexoria.Battle;
 using Lexoria.Characters;
 using Lexoria.Puzzle;
+using Lexoria.Story;
 using Lexoria.UI;
 using Lexoria.Utilities;
 using UnityEngine;
@@ -40,6 +41,8 @@ namespace Lexoria.Managers
         [SerializeField] private BattleHUD _hud;
         [SerializeField] private SkillButton[] _skillButtons = new SkillButton[5];
         [SerializeField] private PauseMenu _pauseMenu;
+        [SerializeField] private StoryPlayer _story;
+        [SerializeField] private BattleAmbience _ambience;
 
         [Header("Turn timer")]
         [Tooltip("Seconds the player has to attack each turn. 0 = no limit.")]
@@ -81,6 +84,9 @@ namespace Lexoria.Managers
         private static readonly Color PraiseColor = new Color(1f, 0.92f, 0.55f, 1f);
         private static readonly Color StreakColor = new Color(0.55f, 0.95f, 1f, 1f);
         private static readonly Color ChargeColor = new Color(1f, 0.55f, 0.45f, 1f);
+        private static readonly Color LockColor = new Color(0.55f, 0.75f, 1f, 1f);
+        private static readonly Color EmeraldColor = new Color(0.35f, 1f, 0.55f, 1f);
+        private static readonly Color RubyColor = new Color(1f, 0.35f, 0.4f, 1f);
 
         private TurnManager Turns => TurnManager.Instance;
         private BoardManager Board => BoardManager.Instance;
@@ -122,6 +128,11 @@ namespace Lexoria.Managers
                 _background.sprite = battle.BackgroundOverride != null ? battle.BackgroundOverride : chapter.Background;
             }
 
+            if (_ambience != null)
+            {
+                _ambience.SetColor(Color.Lerp(chapter.Accent, Color.white, 0.45f));
+            }
+
             _hero = new Combatant(heroData.DisplayName, heroData.MaxHp, session.HeroHp, 0);
             _enemy = new Combatant(_enemyData.DisplayName, _enemyData.MaxHp, _enemyData.MaxHp, _enemyData.Armour);
             _hero.Changed += _ => RefreshCombatants();
@@ -145,7 +156,12 @@ namespace Lexoria.Managers
             _enemyHp.Set(_enemy.Hp, _enemy.MaxHp, false);
 
             _companions.Clear();
-            _companions.AddRange(resources.Companions);
+            // Guardians join one per chapter, as in the story (Fang, Atlas, Bram, Iris, Dr. Marrow).
+            for (int i = 0; i < resources.Companions.Count && i < Mathf.Max(1, chapter.Number); i++)
+            {
+                _companions.Add(resources.Companions[i]);
+            }
+
             _cooldowns = new int[_companions.Count];
             for (int i = 0; i < _companions.Count; i++)
             {
@@ -223,8 +239,22 @@ namespace Lexoria.Managers
 
             Turns.ResetForBattle();
             _wordDisplay.ShowHint();
+            if (session.BattleIndex == 0)
+            {
+                if (chapter.Number == 1)
+                {
+                    yield return PlayStory("prologue");
+                }
+
+                yield return PlayStory(StoryScript.ChapterKey(chapter.Number, "intro"));
+            }
+
             StartCoroutine(EnemyEntrance());
             yield return Board.PlayIntro();
+            if (boss)
+            {
+                yield return PlayStory(StoryScript.ChapterKey(chapter.Number, "boss"));
+            }
 
             _turnLimit = boss ? _bossTurnTimeLimit : _turnTimeLimit;
             _intent = _ai.ChooseIntent(1, _enemy);
@@ -472,6 +502,64 @@ namespace Lexoria.Managers
             _wordDisplay.Show(word, WordDisplay.WordState.Valid, Loc.Format("battle.word.damage", total), CategoryText(category));
         }
 
+        private IEnumerator PlayStory(string key)
+        {
+            if (_story != null)
+            {
+                yield return _story.Play(key, PortraitFor);
+            }
+        }
+
+        /// <summary>Story portraits: the hero, any Guardian, or an enemy of this chapter.</summary>
+        private Sprite PortraitFor(string speaker)
+        {
+            ResourceManager resources = ResourceManager.Instance;
+            if (resources.Hero != null && (speaker == resources.Hero.DisplayName || speaker == StoryScript.Hero))
+            {
+                return resources.Hero.Sprite;
+            }
+
+            foreach (CharacterData companion in resources.Companions)
+            {
+                if (companion.DisplayName == speaker)
+                {
+                    return companion.Sprite;
+                }
+            }
+
+            ChapterData chapter = GameManager.Instance.CurrentChapter;
+            if (chapter != null)
+            {
+                foreach (BattleData battle in chapter.Battles)
+                {
+                    if (battle.Enemy != null && battle.Enemy.DisplayName == speaker)
+                    {
+                        return battle.Enemy.Sprite;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Shows where the gem from a long word landed.</summary>
+        private void AnnounceGem()
+        {
+            BoardTile gem = Board.CreatedGem;
+            if (gem == null)
+            {
+                return;
+            }
+
+            string key = gem.Modifier == TileModifier.Ruby ? "gem.ruby" : gem.Modifier == TileModifier.Emerald ? "gem.emerald" : "gem.amber";
+            Color color = gem.Modifier == TileModifier.Ruby ? RubyColor : gem.Modifier == TileModifier.Emerald ? EmeraldColor : PraiseColor;
+            Vector3 position = Board.TileWorldPosition(gem);
+            EffectManager.Instance.Burst(position, color, 220f);
+            EffectManager.Instance.Sparks(position, color, 10, 380f);
+            EffectManager.Instance.SpawnText(position, Loc.Get(key), color, 0.9f, new Vector2(0f, 60f));
+            PlaySfx(SfxId.Skill, 1.3f);
+        }
+
         /// <summary>Bookworm-style praise for long words.</summary>
         private void ShowWordPraise(int letters, Vector3 boardCenter)
         {
@@ -588,7 +676,19 @@ namespace Lexoria.Managers
             }
 
             ApplyGuardianBonus(guardian, category);
+            if (cast.EmeraldCount > 0)
+            {
+                int healed = _hero.Heal(Mathf.Max(1, DamageCalculator.RoundHalfAway(_hero.MaxHp * DamageCalculator.EmeraldHealShare * cast.EmeraldCount)));
+                if (healed > 0)
+                {
+                    PlaySfx(SfxId.Heal);
+                    EffectManager.Instance.SpawnText(_heroView.Rect.position, "+" + healed, EffectManager.HealColor, 1.1f);
+                    EffectManager.Instance.Sparks(_heroView.Rect.position, EmeraldColor, 12);
+                }
+            }
+
             yield return consume;
+            AnnounceGem();
 
             if (_enemy.IsDead)
             {
@@ -726,6 +826,16 @@ namespace Lexoria.Managers
                     yield return new WaitForSeconds(0.4f);
                     break;
 
+                case EnemyActionType.Lock:
+                    yield return _activeEnemyView.PlayCharge(0.3f, LockColor);
+                    yield return AnimationManager.Instance.Pop(_activeEnemyView.Rect, 1.1f, 0.3f);
+                    Board.ApplyModifier(TileModifier.Locked, intent.Amount, Mathf.Max(1, intent.Duration));
+                    EffectManager.Instance.Flash(new Color(LockColor.r, LockColor.g, LockColor.b, 0.3f));
+                    _hud.ShowMessage(Loc.Get("battle.locked"));
+                    PlaySfx(SfxId.Shield, 0.6f);
+                    yield return new WaitForSeconds(0.4f);
+                    break;
+
                 case EnemyActionType.Heal:
                     int healed = _enemy.Heal(intent.Amount);
                     PlaySfx(SfxId.Heal, 0.8f);
@@ -787,6 +897,7 @@ namespace Lexoria.Managers
             }
 
             _hero.Statuses.TickDurations(StatusType.DefenceUp);
+            Board.TickLocks();
             for (int i = 0; i < _cooldowns.Length; i++)
             {
                 _cooldowns[i] = Mathf.Max(0, _cooldowns[i] - 1);
@@ -825,6 +936,18 @@ namespace Lexoria.Managers
             }
 
             yield return new WaitForSeconds(_endDelay);
+            if (_enemyData.IsBoss)
+            {
+                _heroView.StopIdle();
+                ChapterData chapter = GameManager.Instance.CurrentChapter;
+                int number = chapter != null ? chapter.Number : 0;
+                yield return PlayStory(StoryScript.ChapterKey(number, "clear"));
+                if (ResourceManager.Exists && number >= ResourceManager.Instance.ChapterCount)
+                {
+                    yield return PlayStory("ending");
+                }
+            }
+
             GameManager.Instance.ReportBattleWon(_stats, _hero.Hp);
         }
 
