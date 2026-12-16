@@ -29,6 +29,8 @@ namespace Lexoria.Battle
                     return Loc.Format("intent.drain", Amount);
                 case EnemyActionType.Lock:
                     return Loc.Format("intent.lock", Amount);
+                case EnemyActionType.Haste:
+                    return Loc.Format("intent.haste", Amount);
                 default:
                     return Loc.Format("intent.attack", Amount);
             }

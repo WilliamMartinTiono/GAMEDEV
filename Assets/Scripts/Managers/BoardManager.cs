@@ -99,6 +99,14 @@ namespace Lexoria.Managers
         /// <summary>Raised when the player attacks with the current word.</summary>
         public event Action<WordSubmission> WordSubmitted;
 
+        private readonly Dictionary<string, TileData> _tilesByLetter = new Dictionary<string, TileData>();
+
+        /// <summary>
+        /// A word the board quietly helps with (the battle's secret word): missing letters of it
+        /// are favoured when new tiles fall. Set before <see cref="Initialize"/>; null for none.
+        /// </summary>
+        public string WantedWord { get; set; }
+
         public void Initialize(ChapterData chapter, IReadOnlyList<TileData> tiles, int seed)
         {
             _chapter = chapter;
@@ -111,7 +119,17 @@ namespace Lexoria.Managers
             _random = seed != 0 ? new SeededRandom(seed) : SeededRandom.FromTime();
             int minimumVowels = Mathf.CeilToInt(_columns * _rows * _minimumVowelShare);
             _model = new BoardModel(_columns, _rows, new LetterBag(tiles), _random, minimumVowels);
+            _tilesByLetter.Clear();
+            foreach (TileData tile in tiles)
+            {
+                if (tile != null && !string.IsNullOrEmpty(tile.Letter))
+                {
+                    _tilesByLetter[tile.Letter.ToLowerInvariant()] = tile;
+                }
+            }
+
             _model.Fill();
+            SeedWanted(AllTiles(), 2);
             _board.Build(_columns, _rows);
             for (int c = 0; c < _columns; c++)
             {
@@ -513,6 +531,17 @@ namespace Lexoria.Managers
 
             _model.Collapse(submission.Cells, _moves, _spawns);
             CreatedGem = null;
+            if (_spawns.Count > 0 && _random.NextFloat() < WantedSeedChance)
+            {
+                var spawned = new List<BoardTile>(_spawns.Count);
+                foreach (TileSpawn spawn in _spawns)
+                {
+                    spawned.Add(spawn.Tile);
+                }
+
+                SeedWanted(spawned, 1);
+            }
+
             TileModifier gem = GemForLength(submission.LetterCount);
             if (gem != TileModifier.None && _spawns.Count > 0)
             {
@@ -616,6 +645,7 @@ namespace Lexoria.Managers
 
             yield return new WaitForSeconds(0.2f);
             _model.Fill(extraVowels);
+            SeedWanted(AllTiles(), 2);
             for (int c = 0; c < _columns; c++)
             {
                 for (int r = 0; r < _rows; r++)
@@ -646,6 +676,67 @@ namespace Lexoria.Managers
             }
 
             return changed;
+        }
+
+        private const float WantedSeedChance = 0.6f;
+
+        private List<BoardTile> AllTiles()
+        {
+            var all = new List<BoardTile>(_columns * _rows);
+            for (int c = 0; c < _columns; c++)
+            {
+                for (int r = 0; r < _rows; r++)
+                {
+                    all.Add(_model[c, r]);
+                }
+            }
+
+            return all;
+        }
+
+        /// <summary>Letters of <see cref="WantedWord"/> the board has fewer of than the word needs.</summary>
+        private List<TileData> MissingWanted()
+        {
+            var missing = new List<TileData>();
+            if (string.IsNullOrEmpty(WantedWord) || _model == null)
+            {
+                return missing;
+            }
+
+            var onBoard = new Dictionary<string, int>();
+            foreach (BoardTile tile in AllTiles())
+            {
+                if (tile != null && !tile.IsLocked)
+                {
+                    string letter = tile.Data.Letter.ToLowerInvariant();
+                    onBoard[letter] = onBoard.TryGetValue(letter, out int n) ? n + 1 : 1;
+                }
+            }
+
+            foreach (char c in WantedWord)
+            {
+                string letter = c.ToString();
+                if (onBoard.TryGetValue(letter, out int have) && have > 0)
+                {
+                    onBoard[letter] = have - 1;
+                }
+                else if (_tilesByLetter.TryGetValue(letter, out TileData data))
+                {
+                    missing.Add(data);
+                }
+            }
+
+            _random.Shuffle(missing);
+            return missing;
+        }
+
+        private void SeedWanted(IList<BoardTile> candidates, int max)
+        {
+            List<TileData> missing = MissingWanted();
+            if (missing.Count > 0)
+            {
+                _model.SeedLetters(candidates, missing, max);
+            }
         }
 
         /// <summary>Prism Cleanse: removes every curse and lock. Returns how many tiles were cleansed.</summary>

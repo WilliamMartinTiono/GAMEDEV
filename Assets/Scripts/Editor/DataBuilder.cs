@@ -129,7 +129,7 @@ namespace Lexoria.EditorTools
             new[]
             {
                 new EnemySpec { File = "Haunted Armor", Name = "Haunted Armor", Hp = 90, Attack = 6, Armour = 2, Actions = new[] { A(EnemyActionType.Attack, 65, 1f), A(EnemyActionType.Guard, 35, 4f, 1) } },
-                new EnemySpec { File = "Sand Phantom", Name = "Sand Phantom", Hp = 100, Attack = 6, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.Curse, 25, 2f), A(EnemyActionType.Drain, 25, 0.9f) } },
+                new EnemySpec { File = "Sand Phantom", Name = "Sand Phantom", Hp = 100, Attack = 6, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.Haste, 20, 10f), A(EnemyActionType.Curse, 20, 2f), A(EnemyActionType.Drain, 15, 0.9f) } },
                 new EnemySpec { File = "Cursed Knight", Name = "Cursed Knight", Hp = 120, Attack = 7, Armour = 1, Actions = new[] { A(EnemyActionType.Attack, 55, 1f), A(EnemyActionType.HeavyAttack, 25, 1.7f), A(EnemyActionType.Guard, 20, 4f, 1) } },
                 new EnemySpec { File = "The Lost Guardian", Name = "The Lost Guardian", Boss = true, Hp = 400, Attack = 8, Armour = 2, Weak = WordCategory.RPGThemes, HeavyEvery = 4, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.HeavyAttack, 10, 2f), A(EnemyActionType.Guard, 25, 5f, 1), A(EnemyActionType.Heal, 15, 0.08f) } }
             },
@@ -144,12 +144,12 @@ namespace Lexoria.EditorTools
             {
                 new EnemySpec { File = "Flame Beast", Name = "Flame Beast", Hp = 140, Attack = 7, Actions = new[] { A(EnemyActionType.Attack, 65, 1f), A(EnemyActionType.HeavyAttack, 35, 1.7f) } },
                 new EnemySpec { File = "Frost Wraith", Name = "Frost Wraith", Hp = 140, Attack = 7, Armour = 2, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.Lock, 30, 3f, 2), A(EnemyActionType.Guard, 25, 5f, 1) } },
-                new EnemySpec { File = "Thunder Spirit", Name = "Thunder Spirit", Hp = 150, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.HeavyAttack, 25, 1.8f), A(EnemyActionType.Drain, 25, 0.8f) } },
+                new EnemySpec { File = "Thunder Spirit", Name = "Thunder Spirit", Hp = 150, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.HeavyAttack, 20, 1.8f), A(EnemyActionType.Haste, 20, 8f), A(EnemyActionType.Drain, 15, 0.8f) } },
                 new EnemySpec { File = "Dark Elemental", Name = "Dark Elemental", Boss = true, Hp = 700, Attack = 9, Armour = 3, Weak = WordCategory.ColorsNature, HeavyEvery = 3, Actions = new[] { A(EnemyActionType.Attack, 40, 1f), A(EnemyActionType.HeavyAttack, 10, 2f), A(EnemyActionType.Curse, 20, 3f), A(EnemyActionType.Guard, 15, 6f, 1), A(EnemyActionType.Drain, 15, 0.9f) } }
             },
             new[]
             {
-                new EnemySpec { File = "Shadow Assassin", Name = "Shadow Assassin", Hp = 160, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.HeavyAttack, 25, 1.8f), A(EnemyActionType.Poison, 25, 4f, 2) } },
+                new EnemySpec { File = "Shadow Assassin", Name = "Shadow Assassin", Hp = 160, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 45, 1f), A(EnemyActionType.HeavyAttack, 20, 1.8f), A(EnemyActionType.Haste, 20, 10f), A(EnemyActionType.Poison, 15, 4f, 2) } },
                 new EnemySpec { File = "Bone Crusher", Name = "Bone Crusher", Hp = 180, Attack = 8, Armour = 3, Actions = new[] { A(EnemyActionType.Attack, 50, 1f), A(EnemyActionType.HeavyAttack, 30, 1.9f), A(EnemyActionType.Guard, 20, 5f, 1) } },
                 new EnemySpec { File = "Dark Scholar", Name = "Dark Scholar", Hp = 170, Attack = 8, Actions = new[] { A(EnemyActionType.Attack, 40, 1f), A(EnemyActionType.Lock, 25, 3f, 2), A(EnemyActionType.Drain, 20, 0.9f), A(EnemyActionType.Curse, 15, 3f) } },
                 new EnemySpec { File = "LORD OBLIVION", Name = "Lord Oblivion", Boss = true, Hp = 1000, Attack = 9, Armour = 3, Weak = WordCategory.Grammar, Seals = 5, HeavyEvery = 3, Scale = 1.1f, Actions = new[] { A(EnemyActionType.Attack, 35, 1f), A(EnemyActionType.HeavyAttack, 10, 2.2f), A(EnemyActionType.Curse, 15, 4f), A(EnemyActionType.Drain, 15, 1f), A(EnemyActionType.Poison, 15, 5f, 3), A(EnemyActionType.Guard, 10, 6f, 1) } }

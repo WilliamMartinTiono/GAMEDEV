@@ -43,6 +43,7 @@ namespace Lexoria.Managers
         [SerializeField] private PauseMenu _pauseMenu;
         [SerializeField] private StoryPlayer _story;
         [SerializeField] private BattleAmbience _ambience;
+        [SerializeField] private LexiconPanel _lexicon;
 
         [Header("Turn timer")]
         [Tooltip("Seconds the player has to attack each turn. 0 = no limit.")]
@@ -71,6 +72,9 @@ namespace Lexoria.Managers
         private EnemyIntent _intent;
         private BattleStats _stats;
         private int _streak;
+        private InkMeter _ink = new InkMeter();
+        private SecretWord _secret;
+        private int _hasteSeconds;
         private int _guardianIndex;
         private bool _swapUsed;
         private bool _acting;
@@ -85,6 +89,9 @@ namespace Lexoria.Managers
         private static readonly Color StreakColor = new Color(0.55f, 0.95f, 1f, 1f);
         private static readonly Color ChargeColor = new Color(1f, 0.55f, 0.45f, 1f);
         private static readonly Color LockColor = new Color(0.55f, 0.75f, 1f, 1f);
+        private static readonly Color HasteColor = new Color(1f, 0.85f, 0.35f, 1f);
+        private static readonly Color BurstColor = new Color(1f, 0.82f, 0.3f, 1f);
+        private const float MinHastedTurn = 8f;
         private static readonly Color EmeraldColor = new Color(0.35f, 1f, 0.55f, 1f);
         private static readonly Color RubyColor = new Color(1f, 0.35f, 0.4f, 1f);
 
@@ -230,6 +237,11 @@ namespace Lexoria.Managers
             _pauseMenu.PauseChanged += OnPauseChanged;
             Board.SelectionChanged += OnSelectionChanged;
             Board.WordSubmitted += OnWordSubmitted;
+            _ink = new InkMeter();
+            _hasteSeconds = 0;
+            _secret = PickSecretWord(_enemyData, battle.BoardSeed);
+            Board.WantedWord = _secret != null ? _secret.Word : null;
+            RefreshLexicon(false);
             Board.Initialize(chapter, resources.Tiles, battle.BoardSeed);
 
             if (AudioManager.Exists)
@@ -451,12 +463,18 @@ namespace Lexoria.Managers
 
         private void BeginPlayerTurn()
         {
-            _timeLeft = _turnLimit;
+            _timeLeft = _hasteSeconds > 0 && _turnLimit > 0f ? Mathf.Max(MinHastedTurn, _turnLimit - _hasteSeconds) : _turnLimit;
+            _hasteSeconds = 0;
             _lastTickSecond = -1;
             _swapUsed = false;
             Turns.BeginPlayerTurn();
             _hud.SetTurn(Turns.TurnNumber);
             _hud.ShowBanner(Loc.Get("battle.yourturn"));
+            if (_secret != null && !_secret.Found && Turns.TurnNumber > 1)
+            {
+                _secret.RevealNext();
+                RefreshLexicon(true);
+            }
             RefreshAll();
             UpdateBoardInput();
         }
@@ -604,6 +622,62 @@ namespace Lexoria.Managers
             return chapter != null ? chapter.GetLetterSprite(tile.Data.SpriteIndex) : null;
         }
 
+        /// <summary>Secret word: from the enemy's weak category when possible, else any category word.</summary>
+        private static SecretWord PickSecretWord(EnemyData enemy, int seed)
+        {
+            WordDatabase words = ResourceManager.Instance.Words;
+            if (words == null || !DictionaryManager.Exists)
+            {
+                return null;
+            }
+
+            SeededRandom random = seed != 0 ? new SeededRandom(seed ^ 0x2f6b1a73) : SeededRandom.FromTime();
+            System.Func<string, bool> valid = DictionaryManager.Instance.IsValid;
+            WordCategory category = enemy.WeakCategory;
+            string word = null;
+            if (category != WordCategory.None)
+            {
+                foreach (CategoryWordList list in words.Categories)
+                {
+                    if (list != null && list.Category == category)
+                    {
+                        word = SecretWord.Pick(list.Words, random, valid);
+                        break;
+                    }
+                }
+            }
+
+            if (word == null)
+            {
+                word = SecretWord.Pick(words.AllCategoryWords(), random, valid);
+                category = word != null ? words.GetCategory(word) : WordCategory.None;
+            }
+
+            return word != null ? new SecretWord(word, category) : null;
+        }
+
+        private void RefreshLexicon(bool punch)
+        {
+            if (_lexicon == null)
+            {
+                return;
+            }
+
+            _lexicon.SetInk(_ink.Value, _ink.Ready);
+            if (_secret == null)
+            {
+                _lexicon.SetSecret(null, false, false);
+                return;
+            }
+
+            string text = _secret.Found
+                ? Loc.Format("secret.done", _secret.Word.ToUpperInvariant())
+                : _secret.Category != WordCategory.None
+                    ? Loc.Format("secret.label.category", Loc.Get("category." + (int)_secret.Category), _secret.Masked)
+                    : Loc.Format("secret.label", _secret.Masked);
+            _lexicon.SetSecret(text, _secret.Found, punch);
+        }
+
         private static string CategoryText(WordCategory category)
         {
             return category == WordCategory.None ? string.Empty : Loc.Format("battle.category", Loc.Get("category." + (int)category));
@@ -629,6 +703,19 @@ namespace Lexoria.Managers
             _streak = DamageCalculator.NextStreak(_streak, cast);
             CharacterData guardian = Guardian;
             DamageResult result = DamageCalculator.Calculate(cast, _streak, guardian, _enemyData.WeakCategory, _enemy.Armour);
+            bool secretHit = _secret != null && _secret.TryMatch(submission.Word);
+            bool burst = _ink.Ready;
+            float bonus = (burst ? InkMeter.BurstMultiplier : 1f) * (secretHit ? SecretWord.DamageMultiplier : 1f);
+            if (bonus > 1f)
+            {
+                result.Final = Mathf.RoundToInt(result.Final * bonus);
+            }
+
+            if (burst)
+            {
+                _ink.Consume();
+            }
+
             _stats.RecordWord(submission.Word, result.Final + result.PounceDamage);
             _hud.SetCombo(_streak);
             _wordDisplay.Show(submission.Word, WordDisplay.WordState.Valid, Loc.Format("battle.word.damage", result.Final + result.PounceDamage), CategoryText(category));
@@ -646,7 +733,26 @@ namespace Lexoria.Managers
             }
 
             Coroutine consume = StartCoroutine(Board.ConsumeSelection(submission));
-            fx.Stream(boardCenter, enemyPosition, result.Critical ? EffectManager.CritColor : PraiseColor, 6 + cast.LetterCount, 0.38f);
+            if (secretHit)
+            {
+                PlaySfx(SfxId.Skill, 1.2f);
+                _hud.ShowBanner(Loc.Get("secret.found"));
+                fx.Callout(boardCenter, submission.Word.ToUpperInvariant(), EmeraldColor, 1.5f);
+                fx.Sparks(boardCenter, EmeraldColor, 30, 700f);
+                RefreshLexicon(true);
+            }
+
+            if (burst)
+            {
+                fx.Callout(_heroView.Rect.position, Loc.Get("burst.go"), BurstColor, 1.5f);
+                fx.Flash(new Color(BurstColor.r, BurstColor.g, BurstColor.b, 0.4f), 0.35f);
+                fx.PunchZoom(1.2f);
+                fx.Sparks(_heroView.Rect.position, BurstColor, 26, 650f);
+                yield return _heroView.PlayBuff(BurstColor);
+            }
+
+            Color streamColor = burst ? BurstColor : result.Critical ? EffectManager.CritColor : PraiseColor;
+            fx.Stream(boardCenter, enemyPosition, streamColor, (6 + cast.LetterCount) * (burst ? 2 : 1), 0.38f);
             yield return _heroView.PlayAttack();
 
             _enemy.LoseHp(result.Final);
@@ -695,6 +801,32 @@ namespace Lexoria.Managers
 
             yield return consume;
             AnnounceGem();
+            if (burst && Board.Cleanse() > 0)
+            {
+                _hud.ShowMessage(Loc.Get("burst.cleansed"));
+            }
+
+            if (secretHit)
+            {
+                int restored = _hero.Heal(Mathf.Max(1, Mathf.RoundToInt(_hero.MaxHp * SecretWord.HealShare)));
+                if (restored > 0)
+                {
+                    PlaySfx(SfxId.Heal);
+                    fx.SpawnText(_heroView.Rect.position, "+" + restored, EffectManager.HealColor, 1.2f);
+                }
+
+                _ink.Fill();
+                Board.WantedWord = null;
+                _hud.ShowMessage(Loc.Get("secret.reward"));
+            }
+            else if (_ink.Add(cast.LetterCount, cast.AmberCount + cast.EmeraldCount + cast.RubyCount))
+            {
+                PlaySfx(SfxId.Shield, 1.3f);
+                fx.Callout(_heroView.Rect.position, Loc.Get("burst.ready"), BurstColor, 1.2f);
+                _hud.ShowMessage(Loc.Get("burst.hint"));
+            }
+
+            RefreshLexicon(false);
 
             if (_enemy.IsDead)
             {
@@ -840,6 +972,16 @@ namespace Lexoria.Managers
                     _hud.ShowMessage(Loc.Get("battle.locked"));
                     PlaySfx(SfxId.Shield, 0.6f);
                     yield return new WaitForSeconds(0.4f);
+                    break;
+
+                case EnemyActionType.Haste:
+                    yield return _activeEnemyView.PlayCharge(0.3f, HasteColor);
+                    _hasteSeconds += intent.Amount;
+                    EffectManager.Instance.Flash(new Color(HasteColor.r, HasteColor.g, HasteColor.b, 0.25f));
+                    EffectManager.Instance.SpawnText(enemyPosition, Loc.Format("intent.haste", intent.Amount), HasteColor);
+                    _hud.ShowMessage(Loc.Format("battle.haste", intent.Amount));
+                    PlaySfx(SfxId.Click, 0.6f);
+                    yield return new WaitForSeconds(0.35f);
                     break;
 
                 case EnemyActionType.Heal:

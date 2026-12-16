@@ -16,7 +16,10 @@ namespace Lexoria.Battle
         Drain = 6,
 
         /// <summary>Locks Power tiles for Duration enemy turns.</summary>
-        Lock = 7
+        Lock = 7,
+
+        /// <summary>Takes Power seconds off the player's next turn timer.</summary>
+        Haste = 8
     }
 
     /// <summary>One entry of an enemy's move pool.</summary>

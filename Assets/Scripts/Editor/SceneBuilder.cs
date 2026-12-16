@@ -437,6 +437,35 @@ namespace Lexoria.EditorTools
             Text bannerLabel = EditorUI.Label("Label", banner, string.Empty, 60, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             bannerLabel.rectTransform.Stretch(8f);
 
+            // Secret word and Lexicon Burst gauge, under the hero's HP.
+            RectTransform lexiconRoot = EditorUI.Rect("Lexicon", hudRoot).Stretch();
+            var lexicon = lexiconRoot.gameObject.AddComponent<LexiconPanel>();
+            Image secretPanel = EditorUI.Panel("SecretWord", lexiconRoot, Palette.Ink);
+            secretPanel.rectTransform.Place(new Vector2(0f, 1f), new Vector2(330f, -272f), new Vector2(440f, 46f));
+            Image secretRim = EditorUI.Frame(secretPanel.transform, Palette.Gold, 2f);
+            Text secretLabel = EditorUI.Label("Label", secretPanel.transform, string.Empty, 24, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            secretLabel.rectTransform.Stretch(4f);
+            secretPanel.gameObject.SetActive(false);
+
+            Image inkBack = EditorUI.Panel("InkGauge", lexiconRoot, new Color(0f, 0f, 0f, 0.6f));
+            inkBack.rectTransform.Place(new Vector2(0f, 1f), new Vector2(330f, -318f), new Vector2(360f, 30f));
+            EditorUI.Frame(inkBack.transform, new Color(Palette.Gold.r, Palette.Gold.g, Palette.Gold.b, 0.7f), 2f);
+            Image inkFill = EditorUI.Filled("Fill", inkBack.transform, new Color(0.45f, 0.55f, 1f, 1f), Image.FillMethod.Horizontal);
+            inkFill.rectTransform.Stretch(3f);
+            inkFill.fillAmount = 0f;
+            Text inkLabel = EditorUI.Label("Label", inkBack.transform, string.Empty, 20, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            inkLabel.rectTransform.Stretch();
+            EditorUI.Wire(lexicon, "_secretRoot", secretPanel.gameObject);
+            EditorUI.Wire(lexicon, "_secretLabel", secretLabel);
+            if (secretRim != null)
+            {
+                EditorUI.Wire(lexicon, "_secretFrame", secretRim);
+            }
+
+            EditorUI.Wire(lexicon, "_inkFill", inkFill);
+            EditorUI.Wire(lexicon, "_inkLabel", inkLabel);
+            EditorUI.Wire(lexicon, "_inkRoot", inkBack.rectTransform);
+
             RectTransform effects = EditorUI.Rect("Effects", canvas).Stretch();
             Image flash = EditorUI.Image("Flash", canvas, null, new Color(1f, 1f, 1f, 0f));
             flash.rectTransform.Stretch();
@@ -493,6 +522,7 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(battle, "_pauseMenu", pauseMenu);
             EditorUI.Wire(battle, "_story", story);
             EditorUI.Wire(battle, "_ambience", ambience);
+            EditorUI.Wire(battle, "_lexicon", lexicon);
             SaveScene(SceneNames.Battle);
         }
 

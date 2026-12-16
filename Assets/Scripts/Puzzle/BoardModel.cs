@@ -285,6 +285,43 @@ namespace Lexoria.Puzzle
             }
         }
 
+        /// <summary>
+        /// Gives up to <paramref name="max"/> of the plain consonant tiles in <paramref name="candidates"/>
+        /// the letters in <paramref name="wanted"/> (in order). Consonants are used so the vowel minimum holds.
+        /// </summary>
+        public List<BoardTile> SeedLetters(IList<BoardTile> candidates, IList<TileData> wanted, int max)
+        {
+            var changed = new List<BoardTile>();
+            if (candidates == null || wanted == null)
+            {
+                return changed;
+            }
+
+            var pool = new List<BoardTile>();
+            foreach (BoardTile tile in candidates)
+            {
+                if (tile != null && tile.Modifier == TileModifier.None && !tile.Data.IsVowel)
+                {
+                    pool.Add(tile);
+                }
+            }
+
+            _random.Shuffle(pool);
+            for (int i = 0; i < wanted.Count && changed.Count < max && changed.Count < pool.Count; i++)
+            {
+                if (wanted[i] == null)
+                {
+                    continue;
+                }
+
+                BoardTile tile = pool[changed.Count];
+                tile.Data = wanted[i];
+                changed.Add(tile);
+            }
+
+            return changed;
+        }
+
         /// <summary>Puts <paramref name="modifier"/> on up to <paramref name="count"/> random plain tiles.</summary>
         public List<BoardTile> ApplyModifierToRandom(TileModifier modifier, int count)
         {
