@@ -6,6 +6,7 @@ using Lexoria.Puzzle;
 using Lexoria.UI;
 using Lexoria.Utilities;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Lexoria.Managers
@@ -40,6 +41,15 @@ namespace Lexoria.Managers
         [SerializeField] private SkillButton[] _skillButtons = new SkillButton[5];
         [SerializeField] private PauseMenu _pauseMenu;
 
+        [Header("Turn timer")]
+        [Tooltip("Seconds the player has to attack each turn. 0 = no limit.")]
+        [Min(0f)]
+        [SerializeField] private float _turnTimeLimit = 30f;
+
+        [Tooltip("Seconds per turn against a boss. 0 = no limit.")]
+        [Min(0f)]
+        [SerializeField] private float _bossTurnTimeLimit = 25f;
+
         [Header("Pacing")]
         [Min(0f)]
         [SerializeField] private float _enemyTurnDelay = 0.45f;
@@ -63,6 +73,9 @@ namespace Lexoria.Managers
         private bool _acting;
         private bool _ready;
         private int _trayCount;
+        private float _turnLimit;
+        private float _timeLeft;
+        private int _lastTickSecond;
 
         private TurnManager Turns => TurnManager.Instance;
         private BoardManager Board => BoardManager.Instance;
@@ -208,6 +221,7 @@ namespace Lexoria.Managers
             StartCoroutine(AnimationManager.Instance.SlideIn(_activeEnemyView.Rect, new Vector2(500f, 0f)));
             yield return Board.PlayIntro();
 
+            _turnLimit = boss ? _bossTurnTimeLimit : _turnTimeLimit;
             _intent = _ai.ChooseIntent(1, _enemy);
             _ready = true;
             BeginPlayerTurn();
@@ -233,6 +247,22 @@ namespace Lexoria.Managers
 
             // Board busy state changes inside coroutines, so keep the buttons in step.
             RefreshWordButtons();
+            TickTurnTimer();
+
+            if (Board.InputEnabled)
+            {
+                // A clicked button stays "selected" and would also fire on Enter; the keyboard belongs to the board.
+                EventSystem events = EventSystem.current;
+                if (events != null && events.currentSelectedGameObject != null)
+                {
+                    events.SetSelectedGameObject(null);
+                }
+
+                if (InputManager.Instance.SubmitPressed)
+                {
+                    OnAttackPressed();
+                }
+            }
 
             if (InputManager.Instance.PausePressed && Turns.Phase != TurnPhase.BattleOver && !UIManager.Instance.IsPopupOpen)
             {
@@ -326,8 +356,59 @@ namespace Lexoria.Managers
 
         // ---------------- Turn flow ----------------
 
+        private void TickTurnTimer()
+        {
+            if (_turnLimit <= 0f)
+            {
+                return;
+            }
+
+            if (!Turns.PlayerCanAct)
+            {
+                _hud.HideTimer();
+                return;
+            }
+
+            // The clock waits while the game is paused, a skill plays or the board is moving.
+            if (!Paused && !_acting && !Board.IsBusy)
+            {
+                _timeLeft -= Time.deltaTime;
+            }
+
+            _hud.SetTimer(_timeLeft, _turnLimit);
+            int second = Mathf.CeilToInt(_timeLeft);
+            if (second <= 5 && second > 0 && second != _lastTickSecond)
+            {
+                _lastTickSecond = second;
+                PlaySfx(SfxId.Click, 1.6f);
+            }
+
+            if (_timeLeft <= 0f && !_acting && !Board.IsBusy)
+            {
+                StartCoroutine(TimeUpRoutine());
+            }
+        }
+
+        /// <summary>Time ran out: the turn is lost and the enemy acts.</summary>
+        private IEnumerator TimeUpRoutine()
+        {
+            Turns.BeginResolving();
+            UpdateBoardInput();
+            _hud.HideTimer();
+            _streak = 0;
+            _hud.SetCombo(0);
+            PlaySfx(SfxId.InvalidWord, 0.8f);
+            _hud.ShowBanner(Loc.Get("battle.timeup"));
+            _hud.ShowMessage(Loc.Get("battle.timeup.detail"));
+            Board.CancelSelection();
+            yield return new WaitForSeconds(0.6f);
+            yield return EnemyTurn();
+        }
+
         private void BeginPlayerTurn()
         {
+            _timeLeft = _turnLimit;
+            _lastTickSecond = -1;
             _swapUsed = false;
             Turns.BeginPlayerTurn();
             _hud.SetTurn(Turns.TurnNumber);

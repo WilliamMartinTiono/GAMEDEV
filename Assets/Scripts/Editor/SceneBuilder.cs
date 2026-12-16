@@ -341,6 +341,18 @@ namespace Lexoria.EditorTools
             WordDisplay word = Spawn<WordDisplay>(PrefabPaths.WordDisplay, hudRoot, "WordDisplay");
             ((RectTransform)word.transform).Place(new Vector2(0.5f, 1f), new Vector2(0f, -95f), new Vector2(780f, 120f));
 
+            // Turn timer: a bar along the bottom of the word panel and the seconds on its left.
+            RectTransform timerRoot = EditorUI.Rect("TurnTimer", word.transform).Stretch();
+            Image timerBack = EditorUI.Panel("BarBack", timerRoot, new Color(0f, 0f, 0f, 0.55f));
+            timerBack.rectTransform.StretchAnchors(new Vector2(0f, 0f), new Vector2(1f, 0f));
+            timerBack.rectTransform.offsetMin = new Vector2(6f, 4f);
+            timerBack.rectTransform.offsetMax = new Vector2(-6f, 14f);
+            Image timerFill = EditorUI.Filled("BarFill", timerBack.transform, Palette.TealLight, Image.FillMethod.Horizontal);
+            timerFill.rectTransform.Stretch();
+            Text timerLabel = EditorUI.Label("Seconds", timerRoot, "30", 38, Palette.TealLight, TextAnchor.MiddleCenter, FontStyle.Bold);
+            timerLabel.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(48f, 6f), new Vector2(80f, 60f));
+            timerRoot.gameObject.SetActive(false);
+
             HPBar heroHp = Spawn<HPBar>(PrefabPaths.HPBar, hudRoot, "HeroHP");
             ((RectTransform)heroHp.transform).Place(new Vector2(0f, 1f), new Vector2(330f, -150f), new Vector2(440f, 89f));
             HPBar enemyHp = Spawn<HPBar>(PrefabPaths.HPBar, hudRoot, "EnemyHP");
@@ -386,10 +398,12 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(tray, "_font", UiAssets.Font);
             EditorUI.SetFloat(tray, "_maxSlotSize", 68f);
 
-            Button scramble = EditorUI.Button("ScrambleButton", hudRoot, "battle.scramble", new Vector2(-270f, -425f), new Vector2(220f, 76f), false);
-            Button attack = EditorUI.Button("AttackButton", hudRoot, "battle.attack", new Vector2(0f, -425f), new Vector2(280f, 84f), true, out Text attackLabel);
+            Button scramble = EditorUI.Button("ScrambleButton", hudRoot, "battle.scramble", new Vector2(-270f, -418f), new Vector2(220f, 76f), false);
+            Button attack = EditorUI.Button("AttackButton", hudRoot, "battle.attack", new Vector2(0f, -418f), new Vector2(280f, 84f), true, out Text attackLabel);
             attackLabel.fontSize = 40;
-            Button clear = EditorUI.Button("ClearButton", hudRoot, "battle.clear", new Vector2(270f, -425f), new Vector2(220f, 76f), false);
+            Button clear = EditorUI.Button("ClearButton", hudRoot, "battle.clear", new Vector2(270f, -418f), new Vector2(220f, 76f), false);
+            Text keyHint = EditorUI.LocLabel("KeyHint", hudRoot, "battle.keys", 20, new Color(Palette.Parchment.r, Palette.Parchment.g, Palette.Parchment.b, 0.8f));
+            keyHint.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 62f), new Vector2(1000f, 26f));
 
             RectTransform skillBar = EditorUI.Rect("SkillBar", hudRoot).Place(new Vector2(0f, 0f), new Vector2(280f, 95f), new Vector2(492f, 136f));
             var layout = skillBar.gameObject.AddComponent<HorizontalLayoutGroup>();
@@ -432,6 +446,9 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(hud, "_bannerLabel", bannerLabel);
             EditorUI.Wire(hud, "_pauseButton", pause);
             EditorUI.Wire(hud, "_bossTag", bossTag);
+            EditorUI.Wire(hud, "_timerRoot", timerRoot.gameObject);
+            EditorUI.Wire(hud, "_timerFill", timerFill);
+            EditorUI.Wire(hud, "_timerLabel", timerLabel);
 
             // Battle systems
             var systems = new GameObject("BattleSystems");

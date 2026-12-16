@@ -19,6 +19,14 @@ namespace Lexoria.EditorTools
     {
         private const string AutoBuildKey = "Lexoria.AutoBuildChecked";
 
+        /// <summary>
+        /// Raise this whenever generated scenes or prefabs change, so a project
+        /// that pulls new scripts rebuilds them automatically.
+        /// </summary>
+        public const int LayoutVersion = 3;
+
+        private const string VersionFile = "Library/LexoriaLayoutVersion.txt";
+
         static LexoriaProjectBuilder()
         {
             EditorApplication.delayCall += AutoBuildIfNeeded;
@@ -26,17 +34,53 @@ namespace Lexoria.EditorTools
 
         private static void AutoBuildIfNeeded()
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode || BuildPipeline.isBuildingPlayer || SessionState.GetBool(AutoBuildKey, false))
+            if (EditorApplication.isPlayingOrWillChangePlaymode || BuildPipeline.isBuildingPlayer)
             {
                 return;
             }
 
-            SessionState.SetBool(AutoBuildKey, true);
+            // Runs after every script reload (so a git pull with the editor open is
+            // picked up), but tries each layout version only once per editor session.
+            if (SessionState.GetInt(AutoBuildKey, 0) == LayoutVersion)
+            {
+                return;
+            }
+
+            SessionState.SetInt(AutoBuildKey, LayoutVersion);
             bool missing = !File.Exists(SceneBuilder.ScenePath(SceneNames.Battle)) || !File.Exists(ProjectPaths.GameDatabase) || !File.Exists(PrefabPaths.Managers);
             if (missing)
             {
                 Debug.Log("[Lexoria] First open: building scenes, prefabs and data.");
                 Build(false);
+            }
+            else if (ReadBuiltVersion() != LayoutVersion)
+            {
+                Debug.Log($"[Lexoria] Scripts updated (layout v{LayoutVersion}): rebuilding scenes, prefabs and data.");
+                Build(false);
+            }
+        }
+
+        private static int ReadBuiltVersion()
+        {
+            try
+            {
+                return File.Exists(VersionFile) && int.TryParse(File.ReadAllText(VersionFile).Trim(), out int version) ? version : 0;
+            }
+            catch (IOException)
+            {
+                return 0;
+            }
+        }
+
+        private static void WriteBuiltVersion()
+        {
+            try
+            {
+                File.WriteAllText(VersionFile, LayoutVersion.ToString());
+            }
+            catch (IOException exception)
+            {
+                Debug.LogWarning("[Lexoria] Could not record the build version: " + exception.Message);
             }
         }
 
@@ -83,6 +127,7 @@ namespace Lexoria.EditorTools
 
                 Progress("Validation", 0.9f);
                 int problems = ProjectValidator.Run();
+                WriteBuiltVersion();
                 EditorSceneManager.OpenScene(SceneBuilder.ScenePath(SceneNames.Loading));
 
                 string summary = problems == 0

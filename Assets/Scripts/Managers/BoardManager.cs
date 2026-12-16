@@ -45,8 +45,9 @@ namespace Lexoria.Managers
     }
 
     /// <summary>
-    /// Runs the letter board (Bookworm Adventures style): generation, tap any
-    /// letters in any order to build a word (tap again to take a letter back),
+    /// Runs the letter board (Bookworm Adventures style): generation, tap or
+    /// type any letters in any order to build a word (tap again or Backspace to
+    /// take a letter back),
     /// live word feedback, dictionary check, Attack, and the remove - gravity -
     /// refill sequence.
     /// </summary>
@@ -71,6 +72,8 @@ namespace Lexoria.Managers
         private readonly WordSelection _selection = new WordSelection();
         private readonly List<TileMove> _moves = new List<TileMove>();
         private readonly List<TileSpawn> _spawns = new List<TileSpawn>();
+        private readonly List<char> _typed = new List<char>();
+        private bool _quTyped;
 
         private BoardModel _model;
         private ChapterData _chapter;
@@ -141,13 +144,107 @@ namespace Lexoria.Managers
             }
 
             InputManager input = InputManager.Instance;
-            if (input != null && input.PointerDown && _board.TryGetCell(input.PointerPosition, 0.48f, out Vector2Int cell))
+            if (input == null)
             {
+                return;
+            }
+
+            if (input.PointerDown && _board.TryGetCell(input.PointerPosition, 0.48f, out Vector2Int cell))
+            {
+                _quTyped = false;
                 SelectionChange change = _selection.Toggle(cell, _model.Get(cell));
                 if (change != SelectionChange.None)
                 {
                     OnSelectionChanged(change == SelectionChange.Added);
                 }
+            }
+
+            _typed.Clear();
+            input.ReadTypedLetters(_typed);
+            foreach (char letter in _typed)
+            {
+                TypeLetter(letter);
+            }
+
+            if (input.BackspacePressed && !_selection.IsEmpty)
+            {
+                _quTyped = false;
+                _selection.RemoveLast();
+                OnSelectionChanged(false);
+            }
+
+            if (input.ClearPressed && !_selection.IsEmpty)
+            {
+                PlaySfx(SfxId.Deselect, 0.9f);
+                CancelSelection();
+            }
+        }
+
+        /// <summary>
+        /// Keyboard: picks a free tile showing <paramref name="letter"/>. Prefers
+        /// Amber tiles, then plain ones, then Cursed ones, reading from the top
+        /// left. Typing "u" right after "q" is absorbed by the Qu tile.
+        /// </summary>
+        public bool TypeLetter(char letter)
+        {
+            if (IsBusy || !InputEnabled || _model == null)
+            {
+                return false;
+            }
+
+            letter = char.ToLowerInvariant(letter);
+            if (_quTyped && letter == 'u')
+            {
+                _quTyped = false;
+                return true;
+            }
+
+            _quTyped = false;
+            Vector2Int best = default;
+            int bestScore = -1;
+            for (int r = _rows - 1; r >= 0; r--)
+            {
+                for (int c = 0; c < _columns; c++)
+                {
+                    var cell = new Vector2Int(c, r);
+                    BoardTile tile = _model[c, r];
+                    if (tile == null || _selection.Contains(cell) || string.IsNullOrEmpty(tile.Data.Letter) || char.ToLowerInvariant(tile.Data.Letter[0]) != letter)
+                    {
+                        continue;
+                    }
+
+                    int score = tile.Modifier == TileModifier.Amber ? 2 : tile.Modifier == TileModifier.Cursed ? 0 : 1;
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        best = cell;
+                    }
+                }
+            }
+
+            if (bestScore < 0)
+            {
+                // No free tile with that letter.
+                PlaySfx(SfxId.InvalidWord, 1.4f);
+                return false;
+            }
+
+            BoardTile picked = _model.Get(best);
+            if (_selection.Toggle(best, picked) != SelectionChange.Added)
+            {
+                return false;
+            }
+
+            _quTyped = picked.Data.IsQu;
+            OnSelectionChanged(true);
+            return true;
+        }
+
+        private static void PlaySfx(SfxId id, float pitch)
+        {
+            if (AudioManager.Exists)
+            {
+                AudioManager.Instance.PlaySfx(id, pitch);
             }
         }
 
@@ -159,6 +256,7 @@ namespace Lexoria.Managers
                 return;
             }
 
+            _quTyped = false;
             _selection.RemoveAt(index);
             OnSelectionChanged(false);
         }
@@ -219,6 +317,7 @@ namespace Lexoria.Managers
 
         public void CancelSelection()
         {
+            _quTyped = false;
             _selection.Clear();
             RefreshHighlights(Color.clear);
             SelectionChanged?.Invoke(_selection);

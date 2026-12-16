@@ -22,6 +22,9 @@ namespace Lexoria.UI
         [SerializeField] private Text _bannerLabel;
         [SerializeField] private Button _pauseButton;
         [SerializeField] private Text _bossTag;
+        [SerializeField] private GameObject _timerRoot;
+        [SerializeField] private Image _timerFill;
+        [SerializeField] private Text _timerLabel;
 
         private Coroutine _bannerRoutine;
         private Coroutine _messageRoutine;
@@ -54,6 +57,41 @@ namespace Lexoria.UI
             {
                 _bossTag.gameObject.SetActive(boss);
                 _bossTag.text = Loc.Get("battle.boss");
+            }
+        }
+
+        private static readonly Color TimerCalm = new Color(0.55f, 0.92f, 0.85f, 1f);
+        private static readonly Color TimerWarn = new Color(0.96f, 0.80f, 0.35f, 1f);
+        private static readonly Color TimerDanger = new Color(0.90f, 0.25f, 0.20f, 1f);
+
+        /// <summary>Turn countdown: bar plus whole seconds, turning yellow then red.</summary>
+        public void SetTimer(float remaining, float total)
+        {
+            if (_timerRoot != null && !_timerRoot.activeSelf)
+            {
+                _timerRoot.SetActive(true);
+            }
+
+            float ratio = total > 0f ? Mathf.Clamp01(remaining / total) : 0f;
+            Color color = remaining <= 5f ? TimerDanger : remaining <= 10f ? TimerWarn : TimerCalm;
+            if (_timerFill != null)
+            {
+                _timerFill.fillAmount = ratio;
+                _timerFill.color = color;
+            }
+
+            if (_timerLabel != null)
+            {
+                _timerLabel.text = Mathf.CeilToInt(Mathf.Max(0f, remaining)).ToString();
+                _timerLabel.color = color;
+            }
+        }
+
+        public void HideTimer()
+        {
+            if (_timerRoot != null)
+            {
+                _timerRoot.SetActive(false);
             }
         }
 
