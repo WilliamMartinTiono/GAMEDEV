@@ -359,8 +359,8 @@ namespace Lexoria.EditorTools
         private static Text SettingLabel(Transform parent, string name, string key, Vector2 position)
         {
             Text label = EditorUI.LocLabel(name, parent, key, 32, Palette.Parchment, TextAnchor.MiddleLeft);
-            label.rectTransform.Center(position, new Vector2(280f, 56f));
-            return label;
+            label.rectTransform.Center(position, new Vector2(300f, 60f));
+            return EditorUI.FitText(label);
         }
 
         /// <summary>A settings row: label on the left, a button showing the current value on the right.</summary>
@@ -408,6 +408,7 @@ namespace Lexoria.EditorTools
             // HUD
             RectTransform hudRoot = EditorUI.Rect("HUD", canvas).Stretch();
             var hud = hudRoot.gameObject.AddComponent<BattleHUD>();
+            hudRoot.gameObject.AddComponent<SafeAreaFitter>();
 
             WordDisplay word = Spawn<WordDisplay>(PrefabPaths.WordDisplay, hudRoot, "WordDisplay");
             ((RectTransform)word.transform).Place(new Vector2(0.5f, 1f), new Vector2(0f, -95f), new Vector2(780f, 120f));
@@ -811,11 +812,12 @@ namespace Lexoria.EditorTools
             keys.rectTransform.Center(new Vector2(190f, 160f), new Vector2(400f, 36f));
             Text title = EditorUI.Label("Title", callout.transform, string.Empty, 40, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
             title.rectTransform.Center(new Vector2(0f, 115f), new Vector2(760f, 56f));
+            EditorUI.FitText(title);
             Text body = EditorUI.Label("Body", callout.transform, string.Empty, 26, Palette.Parchment, TextAnchor.UpperLeft);
-            body.rectTransform.Center(new Vector2(0f, 8f), new Vector2(760f, 150f));
+            body.rectTransform.Center(new Vector2(0f, 6f), new Vector2(760f, 168f));
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
-            body.verticalOverflow = VerticalWrapMode.Overflow;
             body.lineSpacing = 1.05f;
+            EditorUI.FitText(body, 0.7f);
 
             Button back = EditorUI.Button("Back", callout.transform, "guide.back", new Vector2(-290f, -105f), new Vector2(180f, 64f), false);
             Button skip = EditorUI.Button("Skip", callout.transform, "guide.skip", new Vector2(-95f, -105f), new Vector2(170f, 64f), false);

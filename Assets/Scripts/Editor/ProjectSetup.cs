@@ -120,6 +120,9 @@ namespace Lexoria.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.runInBackground = false;
+            // Windowed players can be resized freely; the UI follows any size and aspect ratio.
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         }
 
         /// <summary>Creates a URP asset with the 2D Renderer when the project has no render pipeline yet.</summary>

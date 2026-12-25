@@ -21,7 +21,7 @@ Once the sheets exist, Unity turns them into Animation Clips and Animator Contro
 
 | State file | Used for | Frames | Plays at | Loops |
 |---|---|---|---|---|
-| `Idle.png` | standing in battle | 6 | 8 fps | yes |
+| `Idle.png` | standing in battle | 6-8 (generated sheets use 8) | 8 fps | yes |
 | `Walk.png` (monsters may use `Move.png`) | entering the battle | 8 | 12 fps | yes |
 | `Attack.png` | word attack / enemy attack | 8 | 14 fps | no |
 | `Skill.png` | companion skill / buff | 8 | 12 fps | no |

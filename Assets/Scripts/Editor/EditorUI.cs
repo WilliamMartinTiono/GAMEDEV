@@ -188,6 +188,19 @@ namespace Lexoria.EditorTools
             return label;
         }
 
+        /// <summary>
+        /// Shrinks the text (down to 55%) when it does not fit its box, e.g. a longer
+        /// Indonesian label or a bigger text-size setting, instead of spilling out.
+        /// </summary>
+        public static Text FitText(Text label, float minimumShare = 0.55f)
+        {
+            label.resizeTextForBestFit = true;
+            label.resizeTextMaxSize = label.fontSize;
+            label.resizeTextMinSize = Mathf.Max(10, Mathf.RoundToInt(label.fontSize * minimumShare));
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+            return label;
+        }
+
         public static Text LocLabel(string name, Transform parent, string key, int size, Color color, TextAnchor alignment = TextAnchor.MiddleCenter, FontStyle style = FontStyle.Normal, bool outline = true)
         {
             Text label = Label(name, parent, Loc.Get(key), size, color, alignment, style, outline);
@@ -216,6 +229,7 @@ namespace Lexoria.EditorTools
                 ? Label("Label", background.transform, string.Empty, Mathf.RoundToInt(size.y * 0.42f), textColor, TextAnchor.MiddleCenter, FontStyle.Bold, !primary)
                 : LocLabel("Label", background.transform, labelKey, Mathf.RoundToInt(size.y * 0.42f), textColor, TextAnchor.MiddleCenter, FontStyle.Bold, !primary);
             label.rectTransform.Stretch(6f);
+            FitText(label);
             return button;
         }
 

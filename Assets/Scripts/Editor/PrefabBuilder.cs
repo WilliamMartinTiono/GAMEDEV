@@ -447,8 +447,10 @@ namespace Lexoria.EditorTools
         {
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            // Expand: the canvas is never smaller than 1920x1080 in either direction, so every
+            // layout made for 16:9 fits on 16:10, 4:3, ultrawide and phone screens without overlap;
+            // the extra room goes to the edges.
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         }
 
         /// <summary>Input System UI module when the new Input System is active, the legacy module otherwise.</summary>
