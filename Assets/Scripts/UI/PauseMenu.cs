@@ -16,16 +16,24 @@ namespace Lexoria.UI
         [SerializeField] private Button _resumeButton;
         [SerializeField] private Button _restartButton;
         [SerializeField] private Button _menuButton;
+        [SerializeField] private Button _howToButton;
 
         public bool IsOpen { get; private set; }
 
         public event Action<bool> PauseChanged;
+
+        /// <summary>Raised by the How to Play button; the battle closes the menu and opens the guide.</summary>
+        public event Action HowToPlayRequested;
 
         private void Awake()
         {
             _resumeButton.onClick.AddListener(Close);
             _restartButton.onClick.AddListener(OnRestart);
             _menuButton.onClick.AddListener(OnMenu);
+            if (_howToButton != null)
+            {
+                _howToButton.onClick.AddListener(() => HowToPlayRequested?.Invoke());
+            }
             _group.alpha = 0f;
             _group.interactable = false;
             _group.blocksRaycasts = false;

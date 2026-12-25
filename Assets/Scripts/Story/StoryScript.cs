@@ -31,7 +31,7 @@ namespace Lexoria.Story
 
     /// <summary>
     /// The story of Lexoria: The Book of Words, told between battles.
-    /// Keys: "prologue", "tutorial", "lesson.*", "chapter{n}.intro", "chapter{n}.battle2",
+    /// Keys: "prologue", "lesson.*", "chapter{n}.intro", "chapter{n}.battle2",
     /// "chapter{n}.boss", "chapter{n}.clear", "ending".
     /// </summary>
     public static class StoryScript
@@ -56,23 +56,6 @@ namespace Lexoria.Story
                   "Di sebuah perpustakaan sunyi di ujung dunia, halaman terakhir bersinar di tangan seorang murid muda bernama Lexi."),
                 L(Hero, "The Book chose me as its Wordkeeper. If words were taken, words will bring them back!",
                   "Kitab ini memilihku sebagai Wordkeeper. Jika kata-kata dicuri, kata-kata pula yang akan mengembalikannya!")
-            },
-
-            // ---- Tutorial (first battle of a new save) ----
-            ["tutorial"] = new[]
-            {
-                R("Fang", "First lesson, Wordkeeper! Tap letters, drag across them, or just type on your keyboard to spell an English word of 3+ letters.",
-                  "Pelajaran pertama, Wordkeeper! Ketuk huruf, seret di atasnya, atau ketik di keyboard untuk mengeja kata bahasa Inggris minimal 3 huruf."),
-                R("Fang", "Press ATTACK or Enter to strike. Longer words hit MUCH harder: a 6-letter word does about twice the damage of a 4-letter one.",
-                  "Tekan SERANG atau Enter untuk menyerang. Kata panjang jauh lebih sakit: kata 6 huruf memberi kira-kira dua kali damage kata 4 huruf."),
-                R("Fang", "See the red box on the right? That's what the enemy will do next turn. Plan around it!",
-                  "Lihat kotak merah di kanan? Itu yang akan dilakukan musuh giliran berikutnya. Atur strategimu!"),
-                R("Fang", "The bar under your word is your turn timer. Want no timer? Turn on Relaxed Mode in Settings.",
-                  "Bar di bawah katamu adalah timer giliran. Tidak mau timer? Nyalakan Mode Santai di Pengaturan."),
-                R("Fang", "My portrait is at the bottom left. Tap it to use my skill when it's charged. Stuck on letters? Press HINT or SCRAMBLE.",
-                  "Potretku ada di kiri bawah. Ketuk untuk memakai skill-ku saat sudah terisi. Buntu? Tekan PETUNJUK atau ACAK."),
-                L(Hero, "Spell, strike, watch, think. Got it. Let's go!",
-                  "Eja, serang, perhatikan, berpikir. Paham. Ayo!")
             },
 
             // ---- One-time lessons, shown the first time a mechanic appears ----

@@ -186,7 +186,8 @@ namespace Lexoria.EditorTools
             level.rectTransform.Center(new Vector2(330f, 95f), new Vector2(700f, 40f));
             Button continueRun = EditorUI.Button("Continue", canvas, null, new Vector2(330f, 30f), new Vector2(480f, 90f), true, out Text continueLabel);
             Button play = EditorUI.Button("Play", canvas, "menu.play", new Vector2(330f, -72f), new Vector2(480f, 90f), true);
-            Button dictionary = EditorUI.Button("Dictionary", canvas, "menu.dictionary", new Vector2(330f, -170f), new Vector2(480f, 82f), false);
+            Button dictionary = EditorUI.Button("Dictionary", canvas, "menu.dictionary", new Vector2(210f, -170f), new Vector2(236f, 82f), false);
+            Button howTo = EditorUI.Button("HowToPlay", canvas, "menu.howto", new Vector2(450f, -170f), new Vector2(236f, 82f), false);
             Button settings = EditorUI.Button("Settings", canvas, "menu.settings", new Vector2(330f, -262f), new Vector2(480f, 82f), false);
             Button credits = EditorUI.Button("Credits", canvas, "menu.credits", new Vector2(210f, -354f), new Vector2(236f, 78f), false);
             Button quit = EditorUI.Button("Quit", canvas, "menu.quit", new Vector2(450f, -354f), new Vector2(236f, 78f), false);
@@ -194,7 +195,16 @@ namespace Lexoria.EditorTools
             Text version = EditorUI.Label("Version", canvas, "v1.0", 22, new Color(1f, 1f, 1f, 0.6f), TextAnchor.LowerRight);
             version.rectTransform.Place(new Vector2(1f, 0f), new Vector2(-170f, 30f), new Vector2(300f, 40f));
 
+            TutorialGuide guide = BuildGuide(canvas, new[]
+            {
+                Step("welcome", null), Step("board", null), Step("word", null), Step("attack", null), Step("scramble", null),
+                Step("hint", null), Step("potion", null), Step("intent", null), Step("secret", null), Step("burst", null),
+                Step("skills", null), Step("ready", null)
+            });
+
             var screen = new GameObject("MainMenuScreen").AddComponent<MainMenuScreen>();
+            EditorUI.Wire(screen, "_howToButton", howTo);
+            EditorUI.Wire(screen, "_guide", guide);
             EditorUI.Wire(screen, "_playButton", play);
             EditorUI.Wire(screen, "_continueButton", continueRun);
             EditorUI.Wire(screen, "_continueLabel", continueLabel);
@@ -306,6 +316,7 @@ namespace Lexoria.EditorTools
 
             Button language = SettingButton(panel.transform, "Language", "settings.language", new Vector2(leftLabel, 20f), out Text languageValue);
             Button relaxed = SettingButton(panel.transform, "Relaxed", "settings.relaxed", new Vector2(leftLabel, -90f), out Text relaxedValue);
+            Button guideToggle = SettingButton(panel.transform, "Guide", "settings.guide", new Vector2(leftLabel, -200f), out Text guideValue);
 
             // Right column: story text and display.
             const float rightLabel = 170f;
@@ -338,6 +349,8 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(screen, "_resolutionValue", resolutionValue);
             EditorUI.Wire(screen, "_vsyncButton", vsync);
             EditorUI.Wire(screen, "_vsyncValue", vsyncValue);
+            EditorUI.Wire(screen, "_guideButton", guideToggle);
+            EditorUI.Wire(screen, "_guideValue", guideValue);
             EditorUI.Wire(screen, "_resetButton", reset);
             EditorUI.Wire(screen, "_backButton", back);
             SaveScene(SceneNames.Settings);
@@ -531,6 +544,26 @@ namespace Lexoria.EditorTools
             flash.rectTransform.Stretch();
             StoryPlayer story = BuildStoryPlayer(canvas);
             PauseMenu pauseMenu = Spawn<PauseMenu>(PrefabPaths.PauseMenu, canvas, "PauseMenu");
+            TutorialGuide guide = BuildGuide(canvas, new[]
+            {
+                Step("welcome", null),
+                Step("board", (RectTransform)board.transform, 8f),
+                Step("tray", trayRect),
+                Step("word", (RectTransform)word.transform),
+                Step("attack", (RectTransform)attack.transform),
+                Step("clear", (RectTransform)clear.transform),
+                Step("scramble", (RectTransform)scramble.transform),
+                Step("hint", (RectTransform)hint.transform),
+                Step("potion", (RectTransform)potion.transform),
+                Step("herohp", (RectTransform)heroHp.transform),
+                Step("enemy", (RectTransform)enemyHp.transform),
+                Step("intent", intentPanel.rectTransform),
+                Step("secret", secretPanel.rectTransform),
+                Step("burst", inkBack.rectTransform),
+                Step("skills", skillBar),
+                Step("pause", (RectTransform)pause.transform),
+                Step("ready", null)
+            });
 
             EditorUI.Wire(hud, "_stageLabel", stageLabel);
             EditorUI.Wire(hud, "_turnLabel", turnLabel);
@@ -587,6 +620,7 @@ namespace Lexoria.EditorTools
             EditorUI.Wire(battle, "_story", story);
             EditorUI.Wire(battle, "_ambience", ambience);
             EditorUI.Wire(battle, "_lexicon", lexicon);
+            EditorUI.Wire(battle, "_guide", guide);
             SaveScene(SceneNames.Battle);
         }
 
@@ -725,6 +759,105 @@ namespace Lexoria.EditorTools
             SaveScene(SceneNames.GameOver);
         }
     
+        // ---------------- How to Play guide ----------------
+
+        private static GuideSpec Step(string key, RectTransform target, float padding = 14f)
+        {
+            return new GuideSpec { Key = key, Target = target, Padding = padding };
+        }
+
+        private struct GuideSpec
+        {
+            public string Key;
+            public RectTransform Target;
+            public float Padding;
+        }
+
+        private static RectTransform DimPiece(string name, Transform parent)
+        {
+            Image piece = EditorUI.Image(name, parent, UiAssets.White, new Color(0.02f, 0.01f, 0.05f, 0.8f));
+            return piece.rectTransform.Center(Vector2.zero, Vector2.zero);
+        }
+
+        /// <summary>
+        /// Spotlight guide overlay: a click blocker, four dim pieces around the highlighted
+        /// element, a pulsing gold frame and the callout with the step text and buttons.
+        /// </summary>
+        private static TutorialGuide BuildGuide(RectTransform canvas, GuideSpec[] steps)
+        {
+            RectTransform root = EditorUI.Rect("HowToPlay", canvas).Stretch();
+            var group = root.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            var guide = root.gameObject.AddComponent<TutorialGuide>();
+
+            Image blocker = EditorUI.Image("Blocker", root, UiAssets.White, new Color(0f, 0f, 0f, 0f), true);
+            blocker.rectTransform.Stretch();
+
+            RectTransform top = DimPiece("DimTop", root);
+            RectTransform bottom = DimPiece("DimBottom", root);
+            RectTransform left = DimPiece("DimLeft", root);
+            RectTransform right = DimPiece("DimRight", root);
+
+            Image highlight = EditorUI.Image("Highlight", root, UiAssets.Frame, Palette.Gold);
+            highlight.type = Image.Type.Sliced;
+            highlight.rectTransform.Center(Vector2.zero, new Vector2(200f, 200f));
+
+            Image callout = FramedPanel("Callout", root, Vector2.zero, new Vector2(820f, 380f));
+            Text stepLabel = EditorUI.Label("Step", callout.transform, "1/1", 22, Palette.TealLight, TextAnchor.MiddleLeft, FontStyle.Bold);
+            stepLabel.rectTransform.Center(new Vector2(-250f, 160f), new Vector2(280f, 36f));
+            Text keys = EditorUI.LocLabel("Keys", callout.transform, "guide.keys", 18, new Color(Palette.Parchment.r, Palette.Parchment.g, Palette.Parchment.b, 0.75f), TextAnchor.MiddleRight);
+            keys.rectTransform.Center(new Vector2(190f, 160f), new Vector2(400f, 36f));
+            Text title = EditorUI.Label("Title", callout.transform, string.Empty, 40, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            title.rectTransform.Center(new Vector2(0f, 115f), new Vector2(760f, 56f));
+            Text body = EditorUI.Label("Body", callout.transform, string.Empty, 26, Palette.Parchment, TextAnchor.UpperLeft);
+            body.rectTransform.Center(new Vector2(0f, 8f), new Vector2(760f, 150f));
+            body.horizontalOverflow = HorizontalWrapMode.Wrap;
+            body.verticalOverflow = VerticalWrapMode.Overflow;
+            body.lineSpacing = 1.05f;
+
+            Button back = EditorUI.Button("Back", callout.transform, "guide.back", new Vector2(-290f, -105f), new Vector2(180f, 64f), false);
+            Button skip = EditorUI.Button("Skip", callout.transform, "guide.skip", new Vector2(-95f, -105f), new Vector2(170f, 64f), false);
+            Button next = EditorUI.Button("Next", callout.transform, null, new Vector2(220f, -105f), new Vector2(300f, 72f), true, out Text nextLabel);
+            Button dontShow = EditorUI.Button("DontShow", callout.transform, null, new Vector2(0f, -162f), new Vector2(560f, 42f), false, out Text dontShowLabel);
+            dontShowLabel.fontSize = 22;
+            dontShow.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.25f);
+
+            EditorUI.Wire(guide, "_group", group);
+            EditorUI.Wire(guide, "_root", root);
+            EditorUI.Wire(guide, "_dimTop", top);
+            EditorUI.Wire(guide, "_dimBottom", bottom);
+            EditorUI.Wire(guide, "_dimLeft", left);
+            EditorUI.Wire(guide, "_dimRight", right);
+            EditorUI.Wire(guide, "_highlight", highlight.rectTransform);
+            EditorUI.Wire(guide, "_highlightImage", highlight);
+            EditorUI.Wire(guide, "_callout", callout.rectTransform);
+            EditorUI.Wire(guide, "_stepLabel", stepLabel);
+            EditorUI.Wire(guide, "_titleLabel", title);
+            EditorUI.Wire(guide, "_bodyLabel", body);
+            EditorUI.Wire(guide, "_nextButton", next);
+            EditorUI.Wire(guide, "_nextLabel", nextLabel);
+            EditorUI.Wire(guide, "_backButton", back);
+            EditorUI.Wire(guide, "_skipButton", skip);
+            EditorUI.Wire(guide, "_dontShowButton", dontShow);
+            EditorUI.Wire(guide, "_dontShowLabel", dontShowLabel);
+
+            var serialized = new SerializedObject(guide);
+            SerializedProperty array = serialized.FindProperty("_steps");
+            array.arraySize = steps.Length;
+            for (int i = 0; i < steps.Length; i++)
+            {
+                SerializedProperty element = array.GetArrayElementAtIndex(i);
+                element.FindPropertyRelative("Key").stringValue = steps[i].Key;
+                element.FindPropertyRelative("Target").objectReferenceValue = steps[i].Target;
+                element.FindPropertyRelative("Padding").floatValue = steps[i].Padding;
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return guide;
+        }
+
         // ---------------- Dictionary ----------------
 
         private static void BuildDictionary()

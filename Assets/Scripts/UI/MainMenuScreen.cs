@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace Lexoria.UI
 {
-    /// <summary>Title screen: Continue (saved run), Play, Dictionary, Settings, Credits, Quit.</summary>
+    /// <summary>Title screen: Continue (saved run), Play, Dictionary, How to Play, Settings, Credits, Quit.</summary>
     [DisallowMultipleComponent]
     public sealed class MainMenuScreen : MonoBehaviour
     {
@@ -16,6 +16,8 @@ namespace Lexoria.UI
         [SerializeField] private Text _continueLabel;
         [SerializeField] private Button _dictionaryButton;
         [SerializeField] private Button _creditsButton;
+        [SerializeField] private Button _howToButton;
+        [SerializeField] private TutorialGuide _guide;
         [SerializeField] private Text _levelLabel;
         [SerializeField] private Button _settingsButton;
         [SerializeField] private Button _quitButton;
@@ -42,6 +44,11 @@ namespace Lexoria.UI
             if (_dictionaryButton != null)
             {
                 _dictionaryButton.onClick.AddListener(game.OpenDictionary);
+            }
+
+            if (_howToButton != null && _guide != null)
+            {
+                _howToButton.onClick.AddListener(_guide.Open);
             }
 
             if (_creditsButton != null)

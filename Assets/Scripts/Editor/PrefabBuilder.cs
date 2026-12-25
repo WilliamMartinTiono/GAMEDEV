@@ -300,23 +300,25 @@ namespace Lexoria.EditorTools
             var pause = dim.gameObject.AddComponent<PauseMenu>();
 
             Image panel = EditorUI.Panel("Panel", dim.transform, Palette.Ink, true);
-            panel.rectTransform.Center(Vector2.zero, new Vector2(600f, 560f));
+            panel.rectTransform.Center(Vector2.zero, new Vector2(600f, 670f));
             Image border = EditorUI.Panel("Border", panel.transform, Palette.Gold);
             border.rectTransform.Stretch(-6f);
             Image inner = EditorUI.Panel("Inner", panel.transform, Palette.Ink);
             inner.rectTransform.Stretch();
 
             Text title = EditorUI.LocLabel("Title", panel.transform, "pause.title", 64, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            title.rectTransform.Center(new Vector2(0f, 190f), new Vector2(560f, 90f));
-            Button resume = EditorUI.Button("Resume", panel.transform, "pause.resume", new Vector2(0f, 60f), new Vector2(420f, 90f), true);
-            Button restart = EditorUI.Button("Restart", panel.transform, "pause.restart", new Vector2(0f, -55f), new Vector2(420f, 90f), false);
-            Button menu = EditorUI.Button("MainMenu", panel.transform, "pause.menu", new Vector2(0f, -170f), new Vector2(420f, 90f), false);
+            title.rectTransform.Center(new Vector2(0f, 245f), new Vector2(560f, 90f));
+            Button resume = EditorUI.Button("Resume", panel.transform, "pause.resume", new Vector2(0f, 120f), new Vector2(420f, 90f), true);
+            Button howTo = EditorUI.Button("HowToPlay", panel.transform, "pause.howto", new Vector2(0f, 10f), new Vector2(420f, 90f), false);
+            Button restart = EditorUI.Button("Restart", panel.transform, "pause.restart", new Vector2(0f, -100f), new Vector2(420f, 90f), false);
+            Button menu = EditorUI.Button("MainMenu", panel.transform, "pause.menu", new Vector2(0f, -210f), new Vector2(420f, 90f), false);
 
             EditorUI.Wire(pause, "_group", group);
             EditorUI.Wire(pause, "_panel", panel.rectTransform);
             EditorUI.Wire(pause, "_resumeButton", resume);
             EditorUI.Wire(pause, "_restartButton", restart);
             EditorUI.Wire(pause, "_menuButton", menu);
+            EditorUI.Wire(pause, "_howToButton", howTo);
             Save(dim.gameObject, PrefabPaths.PauseMenu);
         }
 

@@ -122,6 +122,9 @@ namespace Lexoria.Save
 
         public bool VSync = true;
 
+        /// <summary>Show the How to Play guide each time a chapter run starts or continues.</summary>
+        public bool ShowGuide = true;
+
         public void Sanitize()
         {
             MusicVolume = Clamp01(MusicVolume);

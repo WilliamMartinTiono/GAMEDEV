@@ -44,6 +44,9 @@ namespace Lexoria.Battle
         public bool LeveledUp;
         public bool FinalChapterCleared;
 
+        /// <summary>True until the How to Play guide has been offered in this run (new or continued).</summary>
+        public bool GuidePending = true;
+
         /// <summary>Story scenes already shown in this run (retries do not replay them).</summary>
         public readonly System.Collections.Generic.HashSet<string> StoryShown = new System.Collections.Generic.HashSet<string>();
 

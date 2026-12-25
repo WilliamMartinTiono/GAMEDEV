@@ -49,6 +49,7 @@ namespace Lexoria.Managers
         [SerializeField] private StoryPlayer _story;
         [SerializeField] private BattleAmbience _ambience;
         [SerializeField] private LexiconPanel _lexicon;
+        [SerializeField] private TutorialGuide _guide;
 
         [Header("Turn timer")]
         [Tooltip("Seconds the player has to attack each turn. 0 = no limit.")]
@@ -113,7 +114,8 @@ namespace Lexoria.Managers
         private TurnManager Turns => TurnManager.Instance;
         private BoardManager Board => BoardManager.Instance;
         private CharacterData Guardian => _guardianIndex >= 0 && _guardianIndex < _companions.Count ? _companions[_guardianIndex] : null;
-        private bool Paused => _pauseMenu != null && _pauseMenu.IsOpen;
+        private bool GuideOpen => _guide != null && _guide.IsOpen;
+        private bool Paused => (_pauseMenu != null && _pauseMenu.IsOpen) || GuideOpen;
 
         // ---------------- Setup ----------------
 
@@ -260,6 +262,11 @@ namespace Lexoria.Managers
             }
 
             _pauseMenu.PauseChanged += OnPauseChanged;
+            _pauseMenu.HowToPlayRequested += OnHowToPlay;
+            if (_guide != null)
+            {
+                _guide.OpenChanged += OnPauseChanged;
+            }
             Board.SelectionChanged += OnSelectionChanged;
             Board.WordSubmitted += OnWordSubmitted;
             _ink = new InkMeter();
@@ -306,11 +313,16 @@ namespace Lexoria.Managers
                 yield return PlayStory(StoryScript.ChapterKey(chapter.Number, "boss"));
             }
 
-            if (SaveManager.Exists && !SaveManager.Instance.Data.TutorialDone && _story != null)
+            // How to Play: shown each time the player starts or continues a run
+            // (always on a brand-new save), skippable, and switchable in Settings.
+            _intent = _ai.ChooseIntent(1, _enemy);
+            RefreshAll();
+            bool showGuide = _guide != null && session.GuidePending && SaveManager.Exists
+                && (SaveManager.Instance.Data.Settings.ShowGuide || !SaveManager.Instance.Data.TutorialDone);
+            session.GuidePending = false;
+            if (showGuide)
             {
-                yield return _story.Play("tutorial", PortraitFor);
-                SaveManager.Instance.Data.TutorialDone = true;
-                SaveManager.Instance.Save();
+                yield return _guide.Run();
             }
 
             if (_secret != null)
@@ -327,7 +339,6 @@ namespace Lexoria.Managers
 
             bool relaxed = SaveManager.Exists && SaveManager.Instance.Data.Settings.RelaxedMode;
             _turnLimit = relaxed ? 0f : boss ? _bossTurnTimeLimit : _turnTimeLimit;
-            _intent = _ai.ChooseIntent(1, _enemy);
             _ready = true;
             BeginPlayerTurn();
         }
@@ -354,6 +365,12 @@ namespace Lexoria.Managers
         {
             if (!_ready || InputManager.Instance == null)
             {
+                return;
+            }
+
+            if (GuideOpen)
+            {
+                // The guide owns the keyboard (Enter = next, Esc = skip) and the turn clock waits.
                 return;
             }
 
@@ -385,6 +402,19 @@ namespace Lexoria.Managers
         private void OnPauseChanged(bool paused)
         {
             UpdateBoardInput();
+        }
+
+        /// <summary>Pause menu "How to Play": close the menu and walk through the guide again.</summary>
+        private void OnHowToPlay()
+        {
+            if (_guide == null || GuideOpen)
+            {
+                return;
+            }
+
+            _pauseMenu.Close();
+            Board.CancelSelection();
+            _guide.Open();
         }
 
         private void UpdateBoardInput()
